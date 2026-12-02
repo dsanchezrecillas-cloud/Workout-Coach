@@ -486,15 +486,22 @@ html[data-theme="light"] #timer-wrap.compact{background:rgba(246,243,253,.95)!im
 #fmt-pop.on .fmt-pop-card{transform:none}
 .chip{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .fmt-tag{cursor:pointer;font-size:11px;font-weight:700;color:var(--or);background:rgba(var(--orRGB),.14);padding:1px 7px;border-radius:7px}
-.fg-stage{background:var(--up);border:1px solid var(--br);border-radius:16px;overflow:hidden;max-width:360px;margin:0 auto}
-.fg-stage svg{max-height:230px;margin:0 auto}
-.fg-cue{font-size:12.5px;color:var(--su);text-align:center;margin:7px 0 14px;min-height:17px;font-weight:500}
-.fg-leg{text-align:center;margin:2px 0 12px}
-.fg-chip{display:inline-block;font-size:11px;font-weight:600;padding:3px 9px;border-radius:99px;margin:6px 3px 0}
-.fg-chip.p{background:rgba(var(--hotRGB),.16);color:var(--hot)}.fg-chip.s{background:rgba(var(--hotRGB),.07);color:var(--su)}
-#ex-icon.fthumb{width:72px!important;height:72px!important;border-radius:14px!important;padding:2px;background:var(--up)!important;border:1px solid var(--br)!important;cursor:pointer;overflow:hidden}
-#ex-icon.fthumb svg{width:100%;height:100%}
-html[data-theme="light"]{--fg-bodyN:#d9d1f0;--fg-bodyF:#a094c8;--fg-line:#4a3f72;--fg-hair:#6a5c98;--fg-eqN:#cfc5ec;--fg-eqF:#b4a8da;--fg-accN:#8b5cf6;--fg-accF:#b9a1f7;--fg-m1N:#f43f5e;--fg-m1F:#f59bb0;--fg-m2N:#f3b3c4;--fg-m2F:#e3c6d3;--fg-s1N:#0284c7;--fg-s1F:#7cc3e6;--fg-s2N:#93d0ee;--fg-s2F:#c4e3f3}
+.exi{position:relative;border-radius:16px;overflow:hidden;background:#fff;aspect-ratio:3/2;border:1px solid var(--br)}
+.exi img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.exi img.b{animation:exiFade 2.6s ease-in-out infinite}
+@keyframes exiFade{0%,38%{opacity:0}50%,88%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.exi img.b{animation:none;opacity:0}}
+.exi.fail{display:none}
+.exi.big{max-width:420px;margin:0 auto}
+.exi.thumb{border-radius:12px;aspect-ratio:auto;width:100%;height:100%;border:none}
+.exi-fix{display:block;margin:7px auto 14px;background:none;border:none;color:var(--mu);font:500 12px var(--f);text-decoration:underline;cursor:pointer}
+#ex-icon.fthumb{width:72px!important;height:72px!important;border-radius:14px!important;padding:0;background:var(--up)!important;border:1px solid var(--br)!important;cursor:pointer;overflow:hidden}
+.ip-q{width:100%;box-sizing:border-box;background:var(--up);border:1px solid var(--br);border-radius:11px;padding:11px 12px;color:var(--tx);font:500 15px var(--f);margin-bottom:10px}
+#ip-list{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:56vh;overflow-y:auto}
+.ip-item{background:var(--up);border:1px solid var(--br);border-radius:11px;padding:0;overflow:hidden;text-align:left;cursor:pointer;color:var(--tx);font:500 11px var(--f)}
+.ip-item img{width:100%;aspect-ratio:3/2;object-fit:cover;display:block;background:#fff}
+.ip-item span{display:block;padding:6px 7px;line-height:1.3}
+.ip-empty{grid-column:1/-1;font-size:13px;color:var(--mu);line-height:1.5;padding:10px 2px}
 .aw-date{flex:1;display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--mu);font-weight:600}
 .aw-date input{background:var(--up);border:1px solid var(--br);border-radius:10px;padding:10px;color:var(--tx);font:500 14px var(--f);width:100%;box-sizing:border-box}
 .aw-opt{display:block;width:100%;text-align:left;background:var(--up);border:1.5px solid var(--br);border-radius:12px;padding:11px 13px;margin-bottom:7px;color:var(--tx);font-family:var(--f);cursor:pointer}
@@ -1566,6 +1573,19 @@ html[data-theme="light"]{--fg-bodyN:#d9d1f0;--fg-bodyF:#a094c8;--fg-line:#4a3f72
   </div>
 </div>
 
+<div class="modal-ov" id="modal-imgpick">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <div style="font-size:16px;font-weight:700">Bild auswählen</div>
+      <button aria-label="Schließen" onclick="closeModal('modal-imgpick')" style="color:var(--mu);font-size:18px;width:30px;height:30px;display:flex;align-items:center;justify-content:center">✕</button>
+    </div>
+    <div style="font-size:12px;color:var(--mu);line-height:1.5;margin-bottom:10px">Fotos aus der freien Übungsdatenbank (englische Namen). Deine Wahl gilt für diese Übung dauerhaft.</div>
+    <input id="ip-q" class="ip-q" type="search" placeholder="z.B. inverted row" oninput="renderImgPicker()">
+    <div id="ip-list"></div>
+    <button class="btn" style="width:100%;margin-top:12px" onclick="pickExImg('')">Kein Bild für diese Übung</button>
+  </div>
+</div>
+
 <!-- MODAL: Cooldown suggestion -->
 <div class="modal-ov" id="modal-cooldown">
   <div class="modal-box">
@@ -2125,7 +2145,6 @@ function show(id){
 function loadTheme(){try{return localStorage.getItem('coach_theme')||'dark';}catch{return'dark';}}
 function applyTheme(t){
   document.documentElement.setAttribute('data-theme',t);
-  try{fgResetColors();}catch(e){}
   const meta=document.querySelector('meta[name="theme-color"]');
   if(meta)meta.setAttribute('content',t==='dark'?'#0e0b1a':'#f7f4ff');
   const sw=document.getElementById('theme-switch'),knob=document.getElementById('theme-knob'),lbl=document.getElementById('theme-label');
@@ -4058,366 +4077,12 @@ function balanceBodySVG(b){
   return muscleFigureSVG(r=>{const v=b[G[r]]||0;return v?'var(--'+_balColor(v)+')':null;},150);
 }
 
-// ─── Übungsfigur (3D-Skelett, orthografisch projiziert) ─────────────────────────
-// Körperachsen: x = vorn, y = oben, z = rechte Körperseite. Gliedmaßen als [a,b]:
-// a = Winkel in der Seitenebene (0 vorn, 90 oben, -90 unten), b = Abspreizung nach außen.
-const FG={tor:50,neck:6.5,head:9.4,ua:29,fa:26,th:43,sh:42,ft:14,hipW:8,shW:15.5};
-const FG_MN={glutes:'Gesäß',hams:'Beinbeuger',quads:'Oberschenkel',calves:'Waden',core:'Rumpf',obliques:'seitl. Bauch',chest:'Brust',lats:'Latissimus',upper_back:'oberer Rücken',lower_back:'unterer Rücken',shoulders:'Schultern',triceps:'Trizeps',biceps:'Bizeps',hip_flexors:'Hüftbeuger',inner_thighs:'Adduktoren',neck:'Nacken'};
-const _V={add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul:(a,k)=>[a[0]*k,a[1]*k,a[2]*k],
-  dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],
-  norm:a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return [a[0]/l,a[1]/l,a[2]/l];},lerp:(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]};
-function _rot(v,ax,deg){const t=deg*Math.PI/180,c=Math.cos(t),s=Math.sin(t),k=_V.norm(ax),d=_V.dot(k,v),cr=_V.cross(k,v);
-  return [v[0]*c+cr[0]*s+k[0]*d*(1-c),v[1]*c+cr[1]*s+k[1]*d*(1-c),v[2]*c+cr[2]*s+k[2]*d*(1-c)];}
-function _dir(ab,s){const a=ab[0]*Math.PI/180,b=(ab[1]||0)*Math.PI/180;return [Math.cos(b)*Math.cos(a),Math.cos(b)*Math.sin(a),s*Math.sin(b)];}
-const _LIMBS=['uaR','faR','uaL','faL','thR','shR','thL','shL','ftR','ftL'];
-function fgLerp(A,B,t){const o={};for(const k in A){const a=A[k],b=B[k]!==undefined?B[k]:a;
-  o[k]=Array.isArray(a)?a.map((x,i)=>x+((b[i]??x)-x)*t):(typeof a==='number'?a+(b-a)*t:a);}return o;}
-// Pose mit Defaults auffüllen; ua/fa/th/sh/ft ohne Seite gelten für beide Seiten
-function _fill(P){const o=Object.assign({tor:[90,0],tw:0,roll:0,pitch:0},P);
-  ['ua','fa','th','sh','ft'].forEach(k=>{const d=k==='ft'?[0,6]:[-90,k==='th'||k==='sh'?4:6];['R','L'].forEach(s=>{if(o[k+s]===undefined)o[k+s]=o[k]!==undefined?o[k]:d;});});return o;}
-function fgJoints(P0){
-  P0=_fill(P0);const P=P0,L=FG;const j={};
-  const T=_dir(P.tor,1);let lat=_V.norm(_V.sub([0,0,1],_V.mul(T,T[2])));lat=_rot(lat,T,P.tw||0);const fwd=_V.norm(_V.cross(T,lat));
-  j.pel=[0,0,0];j.hipR=[0,0,L.hipW];j.hipL=[0,0,-L.hipW];
-  const T2=P.bend?_V.norm(_rot(T,lat,-P.bend)):T,fwd2=_V.norm(_V.cross(T2,lat));
-  j.mid=_V.mul(T,L.tor*.5);const sc=_V.add(j.mid,_V.mul(T2,L.tor*.5));j.sc=sc;j.shR=_V.add(sc,_V.mul(lat,L.shW));j.shL=_V.add(sc,_V.mul(lat,-L.shW));
-  const hd=P.hd||[0,0];const H=_V.norm(_rot(_rot(T2,lat,-(hd[0]||0)),fwd2,hd[1]||0));
-  j.head=_V.add(sc,_V.mul(H,L.neck+L.head*.9));
-  [['R',1],['L',-1]].forEach(([S,s])=>{
-    const tA=v=>P.armTw?_rot(v,T,P.tw||0):v;void fwd;
-    j['elb'+S]=_V.add(j['sh'+S],_V.mul(tA(_dir(P['ua'+S],s)),L.ua));j['hand'+S]=_V.add(j['elb'+S],_V.mul(tA(_dir(P['fa'+S],s)),L.fa));
-    j['knee'+S]=_V.add(j['hip'+S],_V.mul(_dir(P['th'+S],s),L.th));j['ank'+S]=_V.add(j['knee'+S],_V.mul(_dir(P['sh'+S],s),L.sh));
-    const fd=_dir(P['ft'+S],s);j['toe'+S]=_V.add(j['ank'+S],_V.mul(fd,L.ft));j['heel'+S]=_V.add(j['ank'+S],_V.mul(fd,-3.5));});
-  ['ank','hand','toe','heel','knee','elb','hip','sh'].forEach(k=>j[k]=_V.mul(_V.add(j[k+'R'],j[k+'L']),.5));
-  const fr={T,T2,lat,fwd:fwd2,fwd0:fwd,H,pl:[0,0,1],pf:_V.norm(_V.cross(T,[0,0,1]))};
-  // Ganzkörper-Rotation (seitlich kippen / vorneigen)
-  const rotAll=(ax,deg)=>{if(!deg)return;for(const k in j)j[k]=_rot(j[k],ax,deg);for(const k in fr)fr[k]=_rot(fr[k],ax,deg);};
-  rotAll([1,0,0],P.roll);rotAll([0,0,1],P.pitch);
-  return {j,fr,P};
-}
-function fgPlace(pat,P){
-  const r=fgJoints(P),j=r.j,a=pat.anchor||{pt:'ank',y:3.5};
-  if(pat.level){const o=j[a.pt],p=j[pat.level];const cur=Math.atan2(p[1]-o[1],p[0]-o[0]);const L=Math.hypot(p[0]-o[0],p[1]-o[1])||1;const dy=((pat.levelY??(a.y??3.5))-(a.y??3.5));let phi=Math.asin(Math.max(-1,Math.min(1,dy/L)));if(p[0]<o[0])phi=Math.PI-phi;let d=(phi-cur)*180/Math.PI;d=((d+540)%360)-180;
-    for(const k in j)j[k]=_V.add(o,_rot(_V.sub(j[k],o),[0,0,1],d));for(const k in r.fr)r.fr[k]=_rot(r.fr[k],[0,0,1],d);}
-  const o=j[a.pt],off=[-o[0],(a.y??3.5)-o[1],-o[2]];for(const k in j)j[k]=_V.add(j[k],off);
-  return r;
-}
-// Kamera
-function _cam(c){const y=(c?.yaw??25)*Math.PI/180,p=(c?.pitch??8)*Math.PI/180;
-  const r=[Math.cos(y),0,-Math.sin(y)],c0=[Math.sin(y),0,Math.cos(y)],u0=[0,1,0];
-  return {r,c:_V.add(_V.mul(c0,Math.cos(p)),_V.mul(u0,Math.sin(p))),u:_V.sub(_V.mul(u0,Math.cos(p)),_V.mul(c0,Math.sin(p))),p};}
-function _hull(pts){pts=pts.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
-  const lo=[],up=[];for(const p of pts){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p);}
-  for(let i=pts.length-1;i>=0;i--){const p=pts[i];while(up.length>=2&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p);}
-  return lo.slice(0,-1).concat(up.slice(0,-1));}
-function _hex(h){h=String(h).trim().replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');return [0,2,4].map(i=>parseInt(h.substr(i,2),16));}
-function _mix(a,b,t){const A=_hex(a),B=_hex(b);return '#'+A.map((x,i)=>Math.round(x+(B[i]-x)*t).toString(16).padStart(2,'0')).join('');}
-let _fgCol=null;
-function fgColors(){if(_fgCol)return _fgCol;const d={bodyN:'#ebe6f5',bodyF:'#6a5f8e',m1N:'#fb7185',m1F:'#8c3656',m2N:'#efa7bd',m2F:'#6a4370',s1N:'#38bdf8',s1F:'#1f6a8c',s2N:'#a9def6',s2F:'#3d5a78',accN:'#a78bfa',accF:'#5e4aa0',eqN:'#3d3466',eqF:'#2c2550',line:'#120e22',hair:'#4a3f68',shadow:'#000000',ground:'#332a52'};
-  try{const cs=getComputedStyle(document.documentElement);for(const k in d){const v=cs.getPropertyValue('--fg-'+k).trim();if(v)d[k]=v;}}catch(e){}return _fgCol=d;}
-function fgResetColors(){_fgCol=null;}
-let _fgId=0;
-function fgSVG(pat,P,opt={}){
-  const C=fgColors(),cam=_cam(pat.cam),{j,fr}=fgPlace(pat,P);const M=opt.noMuscles?{p:[],s:[]}:(pat.muscles||{p:[],s:[]});
-  const lvl=m=>(M.st||[]).includes(m)?4:(M.st2||[]).includes(m)?3:(M.p||[]).includes(m)?2:(M.s||[]).includes(m)?1:0;const _mk=l=>({1:'m2',2:'m1',3:'st2',4:'st1'})[l];const lvS=(S,m)=>pat.side&&pat.side!==S?0:lvl(m);const id='fg'+(++_fgId);
-  const pr=p=>[_V.dot(p,cam.r),-_V.dot(p,cam.u),_V.dot(p,cam.c)];// screen x, y (down), depth
-  const groups=[];let G=null;const grp=()=>{G={items:[]};groups.push(G);return G;};
-  const prims={push:it=>G.items.push(it)};
-  const cap2=(a,b,r1,r2)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1,nx=-dy/l,ny=dx/l;return {a,b,r1,r2,poly:[[a[0]+nx*r1,a[1]+ny*r1],[b[0]+nx*r2,b[1]+ny*r2],[b[0]-nx*r2,b[1]-ny*r2],[a[0]-nx*r1,a[1]-ny*r1]]};};
-  const f1=n=>n.toFixed(1);
-  const capPath=(c,g,fill)=>`<path d="M${c.poly.map(q=>f1(q[0])+' '+f1(q[1])).join(' L')}Z" fill="${fill}"/><circle cx="${f1(c.a[0])}" cy="${f1(c.a[1])}" r="${f1(c.r1+g)}" fill="${fill}"/><circle cx="${f1(c.b[0])}" cy="${f1(c.b[1])}" r="${f1(c.r2+g)}" fill="${fill}"/>`;
-  const growCap=(c,g)=>cap2(c.a,c.b,c.r1+g,c.r2+g);
-  const OUT=1.15;
-  const addCap=(A,B,r1,r2,kind,extra)=>{const a=pr(A),b=pr(B);const c=cap2(a,b,r1,r2);
-    prims.push({d:(a[2]+b[2])/2,kind,c,extra});return c;};
-  // Muskel-Überlagerung auf einer Gliedmaße: Normale n (3D) bestimmt Seite + Sichtbarkeit
-  const musCap=(A,B,r1,r2,n,l,t0=.12,t1=.88)=>{if(!l)return;const vis=_V.dot(n,cam.c);if(vis<-.35)return;
-    const a3=_V.lerp(A,B,t0),b3=_V.lerp(A,B,t1);const rr1=r1+(r2-r1)*t0,rr2=r1+(r2-r1)*t1;
-    const sx=_V.dot(n,cam.r),sy=-_V.dot(n,cam.u);const a=pr(a3),b=pr(b3);const o=.38;
-    const c=cap2([a[0]+sx*rr1*o,a[1]+sy*rr1*o],[b[0]+sx*rr2*o,b[1]+sy*rr2*o],rr1*.66,rr2*.66);
-    prims.push({d:(a[2]+b[2])/2+.01,kind:_mk(l),c,mus:1});};
-  const frontOf=(dir,pref)=>{let f=_V.sub(pref,_V.mul(dir,_V.dot(pref,dir)));if(Math.hypot(...f)<.25){f=_V.sub(fr.T,_V.mul(dir,_V.dot(fr.T,dir)));}return _V.norm(f);};
-  // Beine
-  ['R','L'].forEach(S=>{grp();
-    const H=j['hip'+S],K=j['knee'+S],A=j['ank'+S];const dT=_V.norm(_V.sub(K,H)),nT=frontOf(dT,fr.pf);
-    const mT=_V.add(_V.lerp(H,K,.42),_V.mul(nT,1.3));addCap(H,mT,9,8.3,'body');addCap(mT,K,8.3,5.8,'body');
-    musCap(H,K,9,6,nT,lvS(S,'quads'),.2,.85);musCap(H,K,9,6,_V.mul(nT,-1),lvS(S,'hams'),.2,.85);
-    musCap(H,K,9,6,_V.cross(dT,nT).map(x=>x*(S==='R'?-1:1)),lvS(S,'inner_thighs'),.15,.6);
-    const dS=_V.norm(_V.sub(A,K)),nS=frontOf(dS,fr.pf);const mS=_V.add(_V.lerp(K,A,.33),_V.mul(nS,-1.6));
-    addCap(K,mS,5.6,6.3,'body');addCap(mS,A,6.3,3.5,'body');musCap(K,A,6,4,_V.mul(nS,-1),lvS(S,'calves'),.1,.5);
-    addCap(j['heel'+S],j['toe'+S],3.7,2.6,'body');
-    // Gesäß als eigene Rundung, damit es hinter dem Oberschenkel sichtbar bleibt
-    const g=_V.add(_V.add(H,_V.mul(fr.pf,-5.2)),_V.mul(fr.T,-1.2));const gp=pr(g);const gl=lvS(S,'glutes');
-    const gv=_V.dot(_V.mul(fr.pf,-1),cam.c);const _LG=G;grp();if(gv>-.25){prims.push({d:gp[2]+.4,kind:'body',circ:[gp[0],gp[1],8.2]});}if(gl&&gv>-.25)prims.push({d:gp[2]+.41,kind:_mk(gl),circ:[gp[0]-0,gp[1],6.2],mus:1});G=_LG;
-  });
-  // Arme
-  ['R','L'].forEach(S=>{grp();
-    const Sh=j['sh'+S],E=j['elb'+S],Hd=j['hand'+S];const dU=_V.norm(_V.sub(E,Sh)),nU=frontOf(dU,fr.fwd);
-    addCap(Sh,E,5.8,4.4,'body');musCap(Sh,E,5.8,4.4,nU,lvS(S,'biceps'),.18,.85);musCap(Sh,E,5.8,4.4,_V.mul(nU,-1),lvS(S,'triceps'),.18,.85);
-    const dF=_V.norm(_V.sub(Hd,E));addCap(E,Hd,4.3,3.2,'body');addCap(Hd,_V.add(Hd,_V.mul(dF,4)),3.6,3.3,'body');
-    const sp=pr(Sh);prims.push({d:sp[2]+.3,kind:'body',circ:[sp[0],sp[1],6.4]});const sl=lvS(S,'shoulders');if(sl)prims.push({d:sp[2]+.31,kind:_mk(sl),circ:[sp[0],sp[1],5],mus:1});
-  });
-  // Rumpf: Querschnitte (Ellipsen) → konvexe Hüllen zwischen benachbarten Schnitten
-  const sec=t=>{const P=[[-.13,11.2,8.2,-.3],[0,12.6,9.2,-.6],[.4,10.6,8,0],[.72,13.6,10.2,1.9],[1,14.8,6.8,0]];
-    let i=0;while(i<P.length-2&&t>P[i+1][0])i++;const a=P[i],b=P[i+1],k=Math.max(0,Math.min(1,(t-a[0])/(b[0]-a[0])));
-    const w=a[1]+(b[1]-a[1])*k,dd=a[2]+(b[2]-a[2])*k,fo=a[3]+(b[3]-a[3])*k;const tt=Math.max(0,Math.min(1,t));
-    const ax=t>.5?fr.T2:fr.T;const lat=_V.norm(_V.lerp(fr.pl,fr.lat,tt)),fwd=_V.norm(_V.cross(ax,lat));const c0=t>.5?_V.add(j.mid,_V.mul(fr.T2,(t-.5)*FG.tor)):_V.add(j.pel,_V.mul(fr.T,t*FG.tor));const c=_V.add(c0,_V.mul(fwd,fo));
-    return {c,lat,fwd,w,d:dd};};
-  const ring=(t,th0=0,th1=360,n=16,sc=1)=>{const s=sec(t),o=[];for(let i=0;i<=n;i++){const th=(th0+(th1-th0)*i/n)*Math.PI/180;
-    o.push(_V.add(s.c,_V.add(_V.mul(s.lat,Math.cos(th)*s.w*sc),_V.mul(s.fwd,Math.sin(th)*s.d*sc))));}return o;};
-  const torsoPolys=[];[[-.13,.05],[0,.4],[.4,.72],[.72,1]].forEach(([a,b])=>{const pts=ring(a).concat(ring(b)).map(pr);
-    torsoPolys.push(_hull(pts.map(p=>[p[0],p[1]])));});
-  const tc=pr(_V.add(j.pel,_V.mul(fr.T,FG.tor*.5)));grp();G.d=tc[2];
-  prims.push({d:tc[2],kind:'body',polys:torsoPolys.slice(1),torso:1});prims.push({d:tc[2],kind:'body',polys:[torsoPolys[0]],noOut:1});
-  // Muskelflächen am Rumpf (θ: 0 = rechte Seite, 90 = vorn, 180 = links, 270 = hinten)
-  const patch=(m,t0,t1,thc,span)=>{const l=lvl(m);if(!l)return;const tm=(t0+t1)/2,s=sec(tm),th=thc*Math.PI/180;
-    const n=_V.norm(_V.add(_V.mul(s.lat,Math.cos(th)),_V.mul(s.fwd,Math.sin(th))));if(_V.dot(n,cam.c)<.08)return;
-    let pts=[];[t0,tm,t1].forEach(t=>{pts=pts.concat(ring(t,thc-span,thc+span,8,.99));});
-    prims.push({d:tc[2]+.02,kind:_mk(l),polys:[_hull(pts.map(pr).map(p=>[p[0],p[1]]))],clip:1,mus:1});};
-  patch('chest',.6,.9,90,58);patch('core',.12,.58,90,46);patch('obliques',.15,.55,20,28);patch('obliques',.15,.55,160,28);
-  patch('lats',.42,.85,330,34);patch('lats',.42,.85,210,34);patch('upper_back',.66,1,270,48);patch('lower_back',.12,.45,270,34);
-  // Hals + Kopf
-  {const a=pr(j.sc),hb=pr(j.head);const nk=cap2(a,[a[0]+(hb[0]-a[0])*.55,a[1]+(hb[1]-a[1])*.55],4.4,4);const nl=lvl('neck');prims.push({d:a[2]+.05,kind:'body',c:nk});if(nl)prims.push({d:a[2]+.06,kind:_mk(nl),c:cap2(nk.a,nk.b,3.2,3),mus:1});
-   grp();const hair=pr(_V.add(_V.add(j.head,_V.mul(fr.fwd,-3.2)),_V.mul(fr.H,2.2)));prims.push({d:hb[2]+.06,kind:'body',circ:[hb[0],hb[1],FG.head],head:hair});}
-  // Geräte
-  const eq=pat.equip;
-  if(eq)grp();
-  if(eq==='kb'||eq==='kb2'){const H=eq==='kb2'?j.hand:j.handR;const E=eq==='kb2'?_V.mul(_V.add(j.elbR,j.elbL),.5):j.elbR;const dF=_V.norm(_V.sub(H,E));
-    const c3=_V.add(H,_V.mul(dF,12.5)),c=pr(c3),h=pr(_V.add(H,_V.mul(dF,4.5)));prims.push({d:c[2]+.5,kind:'acc',kb:[c,h]});}
-  if(eq==='kbBoth'||eq==='kbR'){(eq==='kbR'?['R']:['R','L']).forEach(S=>{const H=j['hand'+S];const dF=[0,-1,0];const c=pr(_V.add(H,_V.mul(dF,10.5))),h=pr(_V.add(H,_V.mul(dF,3.5)));grp();prims.push({d:c[2]+.5,kind:'acc',kb:[c,h],small:1});});}
-  if(eq==='db'||eq==='benchdb'||eq==='dbR'){(eq==='dbR'?['R']:['R','L']).forEach(S=>{const H=_V.add(j['hand'+S],_V.mul(_V.norm(_V.sub(j['hand'+S],j['elb'+S])),2));const ax=fr.pf;
-    const a=pr(_V.add(H,_V.mul(ax,-8))),b=pr(_V.add(H,_V.mul(ax,8)));grp();prims.push({d:(a[2]+b[2])/2+.5,kind:'acc',db:[a,b]});});}
-  if(eq==='bar'||eq==='barLow'){const H=j.hand;const a=pr(_V.add(H,[0,0,-38])),b=pr(_V.add(H,[0,0,38]));prims.push({d:pr(H)[2]-30,kind:'eq',bar:[a,b]});
-    if(eq==='barLow'){[-1,1].forEach(k=>{const t=_V.add(H,[0,0,38*k]);grp();prims.push({d:pr(t)[2],kind:'eq',bar:[pr(t),pr([t[0],0,t[2]])]});});}}
-  if(eq==='chest'){const H=_V.add(j.hand,_V.mul(fr.fwd,3));const c=pr(_V.add(H,_V.mul(fr.T,-4))),h=pr(_V.add(H,_V.mul(fr.T,4)));prims.push({d:c[2]+2,kind:'acc',kb:[c,h]});}
-  if(eq==='bb'||eq==='benchbb'){const H=j.hand,zc=Math.abs(cam.c[2]);const a3=_V.add(H,[0,0,-36]),b3=_V.add(H,[0,0,36]);
-    prims.push({d:pr(H)[2]+20,kind:'acc',bb:[pr(a3),pr(b3),pr(_V.add(H,[0,0,-28])),pr(_V.add(H,[0,0,28])),Math.max(3,13*Math.sqrt(1-zc*zc))]});}
-  const box=(x0,x1,y0,y1,z0,z1)=>{const P=[];[x0,x1].forEach(x=>[y0,y1].forEach(y=>[z0,z1].forEach(z=>P.push(pr([x,y,z])))));
-    const top=[[x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1]].map(q=>pr(q));const d=P.reduce((a,q)=>a+q[2],0)/8;
-    return {d,hull:_hull(P.map(q=>[q[0],q[1]])),top:top.map(q=>[q[0],q[1]])};};
-  if(eq==='bench'){const H=j.hand;const b=box(H[0]-34,H[0]+3,0,H[1]-2.5,-22,22);grp();G.d=b.d-12;prims.push({d:b.d-12,kind:'eq',box:b});}
-  if(eq==='benchbb'||eq==='benchdb'){const P=j.pel;const b=box(P[0]-62,P[0]+12,0,P[1]-9,-13,13);grp();G.d=-200;prims.push({d:-200,kind:'eq',box:b});}
-  if(eq==='chair'){const P=j.pel;const b=box(P[0]-15,P[0]+13,0,P[1]-9,-15,15);grp();G.d=-200;prims.push({d:-200,kind:'eq',box:b});}
-  if(eq==='wallF'){const H=j.hand;const b=box(H[0]+4,H[0]+12,0,125,-34,34);grp();G.d=-200;prims.push({d:-200,kind:'eq',box:b});}
-  if(eq==='wallSide'){const H=j.handL;const b=box(H[0]-34,H[0]+30,0,125,H[2]-10,H[2]-4);grp();G.d=-200;prims.push({d:-200,kind:'eq',box:b});}
-  if(eq==='wall'){const P=j.pel;const b=box(P[0]-24,P[0]-14,0,118,-34,34);grp();G.d=-200;prims.push({d:-200,kind:'eq',box:b});}
-  // Tiefe → Helligkeit
-  groups.forEach(g=>{if(g.d===undefined){const it=g.items.filter(x=>!x.mus);g.d=it.length?it.reduce((a,x)=>a+x.d,0)/it.length:0;}});
-  const gs=groups.filter(g=>g.items.length);
-  let dmin=1e9,dmax=-1e9;gs.forEach(g=>g.items.forEach(p=>{if(p.d>-90){dmin=Math.min(dmin,p.d);dmax=Math.max(dmax,p.d);}}));const dr=Math.max(dmax-dmin,18);
-  const shade=p=>{const t=Math.max(0,Math.min(1,.3+.7*((p.d-dmin)/dr)));const base={body:['bodyF','bodyN'],m1:['m1F','m1N'],m2:['m2F','m2N'],st1:['s1F','s1N'],st2:['s2F','s2N'],acc:['accF','accN'],eq:['eqF','eqN']}[p.kind];return _mix(C[base[0]],C[base[1]],t);};
-  gs.sort((a,b)=>a.d-b.d);
-  const polyPath=(ps,fill,sw)=>ps.map(q=>`<path d="M${q.map(x=>f1(x[0])+' '+f1(x[1])).join(' L')}Z" fill="${fill}" stroke="${fill}" stroke-width="${sw}" stroke-linejoin="round"/>`).join('');
-  let s='';
-  // Boden + Schatten
-  const vb=opt.vb;const gy=pr([0,0,0])[1];
-  if(!pat.noGround){ const xs=[pr(j.ankR)[0],pr(j.ankL)[0],pr(j.handR)[0],pr(j.handL)[0],pr(j.pel)[0]];const lowPts=['ankR','ankL','toeR','toeL','handR','handL','kneeR','kneeL','pel'].map(k=>j[k]).filter(p=>p[1]<14).map(p=>pr(p)[0]);
-    const x0=Math.min(...lowPts,pr(j.pel)[0])-10,x1=Math.max(...lowPts,pr(j.pel)[0])+10;const ry=Math.max(2.5,(x1-x0)/2*Math.sin(cam.p)*.9+2);
-    s+=`<ellipse cx="${f1((x0+x1)/2)}" cy="${f1(gy+1)}" rx="${f1((x1-x0)/2+2)}" ry="${f1(Math.min(ry,6))}" fill="${C.shadow}" opacity=".2"/>`; }
-  const clipD=torsoPolys.map(q=>`M${q.map(x=>f1(x[0])+' '+f1(x[1])).join(' L')}Z`).join(' ');
-  s+=`<defs><clipPath id="${id}c"><path d="${clipD}" stroke-width="3"/></clipPath></defs>`;
-  const drawIt=(p,pass)=>{const fill=shade(p),line=C.line;let o='';
-    if(pass===0){if(p.mus||p.kb||p.db||p.bar||p.bb||p.box||p.noOut)return '';
-      if(p.c)return capPath(growCap(p.c,OUT),0,line);if(p.circ){const [x,y,r]=p.circ;return `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r+OUT)}" fill="${line}"/>`;}
-      if(p.polys)return polyPath(p.polys,line,3+OUT*2);return '';}
-    if(pass===1&&p.mus)return '';if(pass===2&&!p.mus)return '';
-    if(p.c)o+=capPath(p.c,0,fill);
-    else if(p.circ){const [x,y,r]=p.circ;o+=`<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r)}" fill="${fill}"/>`;
-      if(p.head){const hid=id+'h';o+=`<clipPath id="${hid}"><circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r)}"/></clipPath><circle clip-path="url(#${hid})" cx="${f1(p.head[0])}" cy="${f1(p.head[1])}" r="${f1(r*.98)}" fill="${C.hair}"/>`;}}
-    else if(p.polys){o+=p.clip?`<g clip-path="url(#${id}c)">${polyPath(p.polys,fill,2)}</g>`:polyPath(p.polys,fill,3);}
-    else if(p.kb){const [c,h]=p.kb;o+=`<circle cx="${f1(h[0])}" cy="${f1(h[1])}" r="5.2" fill="none" stroke="${line}" stroke-width="5"/><circle cx="${f1(h[0])}" cy="${f1(h[1])}" r="5.2" fill="none" stroke="${fill}" stroke-width="2.6"/><circle cx="${f1(c[0])}" cy="${f1(c[1])}" r="${f1((p.small?8:10)+OUT)}" fill="${line}"/><circle cx="${f1(c[0])}" cy="${f1(c[1])}" r="${p.small?8:10}" fill="${fill}"/>`;}
-    else if(p.db){const [a,b]=p.db;o+=`<line x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}" stroke="${line}" stroke-width="5" stroke-linecap="round"/><line x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}" stroke="${fill}" stroke-width="2.6" stroke-linecap="round"/>`+[a,b].map(q=>`<circle cx="${f1(q[0])}" cy="${f1(q[1])}" r="6.6" fill="${line}"/><circle cx="${f1(q[0])}" cy="${f1(q[1])}" r="5.4" fill="${fill}"/>`).join('');}
-    else if(p.bb){const [a,b,pa,pb,rx]=p.bb;o+=`<line x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}" stroke="${line}" stroke-width="4.6" stroke-linecap="round"/><line x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}" stroke="${fill}" stroke-width="2.4" stroke-linecap="round"/>`+[pa,pb].map(q=>`<ellipse cx="${f1(q[0])}" cy="${f1(q[1])}" rx="${f1(rx+1.2)}" ry="14.2" fill="${line}"/><ellipse cx="${f1(q[0])}" cy="${f1(q[1])}" rx="${f1(rx)}" ry="13" fill="${fill}"/>`).join('');}
-    else if(p.box){const b=p.box;o+=`<path d="M${b.hull.map(q=>f1(q[0])+' '+f1(q[1])).join(' L')}Z" fill="${C.eqF}" stroke="${line}" stroke-width="1.2" stroke-linejoin="round"/><path d="M${b.top.map(q=>f1(q[0])+' '+f1(q[1])).join(' L')}Z" fill="${C.eqN}" stroke="${line}" stroke-width="1.2" stroke-linejoin="round"/>`;}
-    else if(p.bar){const [a,b]=p.bar;o+=`<line x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}" stroke="${line}" stroke-width="5.4" stroke-linecap="round"/><line x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}" stroke="${C.eqN}" stroke-width="3.2" stroke-linecap="round"/>`;}
-    return o;};
-  gs.forEach(g=>{[0,1,2].forEach(pass=>g.items.forEach(p=>s+=drawIt(p,pass)));});
-  const v=vb||fgBox(pat);
-  return `<svg viewBox="${f1(v.x)} ${f1(v.y)} ${f1(v.w)} ${f1(v.h)}" width="100%" style="display:block" role="img" aria-label="${pat.label||''}">${s}</svg>`;
-}
-// Bildausschnitt über den gesamten Bewegungsablauf (einmal je Muster)
-function fgBox(pat,tight){const key=tight?'_vbt':'_vb';if(pat[key])return pat[key];const cam=_cam(pat.cam);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
-  [0,.2,.4,.6,.8,1].forEach(t=>{const {j}=fgPlace(pat,fgLerp(pat.A,pat.B,t));for(const k in j){const p=j[k];const x=_V.dot(p,cam.r),y=-_V.dot(p,cam.u);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}});
-  const pad=tight?13:20;if(pat.equip==='bar'||pat.equip==='barLow'||pat.equip==='bb'||pat.equip==='benchbb'){const w2=Math.abs(cam.r[2])*38;x0-=w2;x1+=w2;}if(['wall','wallF','wallSide','chair','benchbb','benchdb','bench'].includes(pat.equip)){x0-=20;y0=Math.min(y0,-120);}x0-=pad;x1+=pad;y0-=pad;y1+=pad*.6;if(pat.equip==='bar')y0-=6;if(!pat.noGround)y1=Math.max(y1,8);let w=x1-x0,h=y1-y0;
-  const asp=tight?1:1.25;if(w<h*asp){const d=h*asp-w;x0-=d/2;w=h*asp;}else if(!tight){const d=w/asp-h;y0-=d;h=w/asp;}else{const d=w-h;y0-=d;h=w;}
-  return pat[key]={x:x0,y:y0,w,h};}
-function fgLegend(pat){const M=pat.muscles||{p:[],s:[]};const ch=(m,l)=>FG_MN[m]?`<span class="fg-chip ${l}">${FG_MN[m]}</span>`:'';return M.p.map(m=>ch(m,'p')).join('')+M.s.map(m=>ch(m,'s')).join('');}
-function fgAnimate(el,pat,opt={}){
-  if(!pat||!el)return;const vb=fgBox(pat,opt.tight);const o=Object.assign({},opt,{vb});
-  let reduce=false;try{reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){}
-  const tok={};el._fgTok=tok;el._fgRun=true;
-  if(reduce){el.innerHTML=fgSVG(pat,pat.B,o);if(opt.cue&&pat.cue)opt.cue.textContent=pat.cue[0]+' → '+pat.cue[1];el._fgRun=false;return;}
-  const T=pat.T||2600,ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;let t0=null,last=-1e9;const cap=opt.cue;
-  function frame(ts){
-    if(el._fgTok!==tok)return;
-    if(!el.isConnected||!el.getClientRects().length){el._fgRun=false;return;}
-    if(t0===null)t0=ts;
-    if(ts-last>=32){last=ts;let k;
-      if(pat.hold){const e=ts-t0,ent=1600,T2=pat.T||4200;k=e<ent?ease(e/ent):1-.16*(.5-.5*Math.cos(2*Math.PI*((e-ent)%T2)/T2));}
-      else{const p=((ts-t0)%T)/T;k=p<.12?0:p<.5?ease((p-.12)/.38):p<.62?1:1-ease((p-.62)/.38);}
-      el.innerHTML=fgSVG(pat,fgLerp(pat.A,pat.B,k),o);if(cap&&pat.cue){const c=k<.5?pat.cue[0]:pat.cue[1];if(cap.textContent!==c)cap.textContent=c;}}
-    requestAnimationFrame(frame);}
-  el.innerHTML=fgSVG(pat,pat.A,o);requestAnimationFrame(frame);
-}
-function fgStop(el){if(el){el._fgTok=null;el._fgRun=false;}}
-
-// Bewegungsmuster: A = Start, B = Ende. cam.yaw 0 = seitlich, 90 = frontal.
-const FG_STAND={tor:[90,0],ua:[-90,8],fa:[-90,8],th:[-90,4],sh:[-90,3]};
-const FG_PAT={
- squat:{label:'Kniebeuge',cam:{yaw:35,pitch:8},
-  A:{tor:[90,0],ua:[-88,10],fa:[-88,10],th:[-90,7],sh:[-90,5],ft:[0,14]},
-  B:{tor:[58,0],ua:[0,14],fa:[2,12],th:[-8,16],sh:[-108,8],ft:[0,14]},
-  cue:['Aufrecht, Füße schulterbreit','Hüfte tief, Knie nach außen'],muscles:{p:['quads','glutes'],s:['hams','core']}},
- goblet:{label:'Goblet Squat',equip:'chest',cam:{yaw:35,pitch:8},
-  A:{tor:[90,0],ua:[-70,18],fa:[80,-12],th:[-90,7],sh:[-90,5],ft:[0,14]},
-  B:{tor:[64,0],ua:[-60,20],fa:[85,-12],th:[-8,18],sh:[-106,9],ft:[0,14]},
-  cue:['Gewicht vor der Brust','Ellenbogen zwischen die Knie'],muscles:{p:['quads','glutes'],s:['core','upper_back']}},
- thruster:{label:'Thruster',equip:'chest',cam:{yaw:35,pitch:8},
-  A:{tor:[64,0],ua:[-60,20],fa:[85,-12],th:[-8,18],sh:[-106,9],ft:[0,14]},
-  B:{tor:[90,0],ua:[92,12],fa:[92,6],th:[-90,7],sh:[-90,5],ft:[0,14]},
-  cue:['Tief in die Hocke','Explosiv hoch und drücken'],muscles:{p:['quads','shoulders'],s:['glutes','triceps','core']}},
- lunge:{label:'Ausfallschritt',cam:{yaw:32,pitch:8},anchor:{pt:'ankR',y:3.5},
-  A:FG_STAND,
-  B:{tor:[88,0],ua:[-90,8],fa:[-90,8],thR:[-10,4],shR:[-90,3],thL:[-114,4],shL:[-176,3],ftL:[-150,0]},
-  cue:['Aufrecht stehen','Hinteres Knie Richtung Boden'],muscles:{p:['quads','glutes'],s:['hams','calves','core']}},
- swing:{label:'Kettlebell Swing',equip:'kb2',cam:{yaw:-38,pitch:8},
-  A:{tor:[40,0],ua:[-112,5],fa:[-117,3],th:[-62,7],sh:[-96,4],ft:[0,10]},
-  B:{tor:[93,0],ua:[-2,5],fa:[0,3],th:[-90,6],sh:[-90,4],ft:[0,10]},
-  cue:['Hüfte nach hinten','Hüfte explosiv strecken'],muscles:{p:['glutes','hams'],s:['core','lower_back','shoulders']}},
- deadlift:{label:'Kreuzheben',equip:'kb2',cam:{yaw:-35,pitch:8},
-  A:{tor:[36,0],ua:[-92,4],fa:[-92,3],th:[-58,7],sh:[-98,4],ft:[0,8]},
-  B:{tor:[90,0],ua:[-90,5],fa:[-90,4],th:[-90,6],sh:[-90,4],ft:[0,8]},
-  cue:['Rücken gerade, Hüfte zurück','Hüfte nach vorn strecken'],muscles:{p:['glutes','hams'],s:['lower_back','core','upper_back']}},
- sldl:{label:'Einbeiniges Kreuzheben',equip:'kb',cam:{yaw:-30,pitch:8},anchor:{pt:'ankR',y:3.5},
-  A:{tor:[90,0],uaR:[-90,6],faR:[-90,6],thR:[-90,3],shR:[-90,2],thL:[-92,4],shL:[-95,3]},
-  B:{tor:[10,0],uaR:[-90,4],faR:[-90,4],uaL:[-95,10],faL:[-95,10],thR:[-84,3],shR:[-96,2],thL:[-172,3],shL:[-175,2],ftL:[-95,0]},
-  cue:['Auf einem Bein stehen','Hüfte und Bein bilden eine Linie'],muscles:{p:['hams','glutes'],s:['lower_back','core']}},
- bridge:{label:'Glute Bridge',cam:{yaw:28,pitch:10},anchor:{pt:'ank',y:3.5},level:'sc',levelY:9,
-  A:{tor:[180,0],ua:[-178,10],fa:[-180,8],th:[45,8],sh:[-68,6],ft:[0,6]},
-  B:{tor:[200,0],ua:[-178,10],fa:[-180,8],th:[22,8],sh:[-78,6],ft:[0,6]},
-  cue:['Rückenlage, Füße aufgestellt','Hüfte hoch, Gesäß anspannen'],muscles:{p:['glutes'],s:['hams','core']}},
- pushup:{label:'Liegestütz',cam:{yaw:28,pitch:12},anchor:{pt:'hand',y:3},level:'toe',
-  A:{tor:[12,0],ua:[-84,10],fa:[-90,8],th:[-168,3],sh:[-168,2],ft:[-100,0]},
-  B:{tor:[6,0],ua:[-178,40],fa:[-75,12],th:[-174,3],sh:[-174,2],ft:[-100,0]},
-  cue:['Körper wie ein Brett','Brust Richtung Boden'],muscles:{p:['chest','triceps'],s:['shoulders','core']}},
- pushup_knee:{label:'Knie-Liegestütz',cam:{yaw:28,pitch:12},anchor:{pt:'hand',y:3},level:'knee',
-  A:{tor:[20,0],ua:[-84,10],fa:[-90,8],th:[-160,3],sh:[150,2],ft:[160,0]},
-  B:{tor:[8,0],ua:[-178,40],fa:[-75,12],th:[-172,3],sh:[140,2],ft:[160,0]},
-  cue:['Knie am Boden, Rumpf fest','Brust Richtung Boden'],muscles:{p:['chest','triceps'],s:['shoulders','core']}},
- pike:{label:'Pike Push-up',cam:{yaw:12,pitch:8},anchor:{pt:'hand',y:3},level:'toe',levelY:3,
-  A:{tor:[-52,0],ua:[-64,10],fa:[-64,8],th:[-128,3],sh:[-128,2],ft:[-150,0]},
-  B:{tor:[-70,0],ua:[-128,34],fa:[-78,10],th:[-122,3],sh:[-122,2],ft:[-150,0]},
-  cue:['Hüfte hoch, umgedrehtes V','Kopf Richtung Boden'],muscles:{p:['shoulders','triceps'],s:['upper_back','core']}},
- plank:{label:'Plank',cam:{yaw:24,pitch:12},anchor:{pt:'elbR',y:5},level:'toe',T:3600,
-  A:{tor:[6,0],ua:[-90,10],fa:[0,-4],th:[-174,3],sh:[-174,2],ft:[-100,0]},
-  B:{tor:[7,0],ua:[-90,10],fa:[0,-4],th:[-173,3],sh:[-173,2],ft:[-100,0]},
-  cue:['Ellenbogen unter den Schultern','Bauch und Gesäß fest'],muscles:{p:['core'],s:['shoulders','glutes']}},
- shouldertap:{label:'Shoulder Tap',cam:{yaw:60,pitch:14},anchor:{pt:'handL',y:3},level:'toe',
-  A:{tor:[12,0],ua:[-84,10],fa:[-90,8],th:[-168,6],sh:[-168,5],ft:[-100,0]},
-  B:{tor:[12,0],uaR:[-60,-40],faR:[150,-70],uaL:[-84,10],faL:[-90,8],th:[-168,6],sh:[-168,5],ft:[-100,0]},
-  cue:['Hohe Plank, Füße breit','Hand zur Schulter, Hüfte ruhig'],muscles:{p:['core','shoulders'],s:['chest','triceps']}},
- climber:{label:'Mountain Climber',cam:{yaw:28,pitch:12},anchor:{pt:'hand',y:3},T:1400,
-  A:{tor:[14,0],ua:[-84,10],fa:[-90,8],thR:[-60,4],shR:[-150,3],ftR:[-100,0],thL:[-168,3],shL:[-168,2],ftL:[-100,0]},
-  B:{tor:[14,0],ua:[-84,10],fa:[-90,8],thL:[-60,4],shL:[-150,3],ftL:[-100,0],thR:[-168,3],shR:[-168,2],ftR:[-100,0]},
-  cue:['Rechtes Knie zur Brust','Beinwechsel, Hüfte tief'],muscles:{p:['core','hip_flexors'],s:['shoulders','quads']}},
- row:{label:'Einarmiges Rudern',equip:'kb',cam:{yaw:-32,pitch:10},anchor:{pt:'ankR',y:3.5},
-  A:{tor:[22,0],uaR:[-90,3],faR:[-90,3],uaL:[-80,8],faL:[-80,6],thR:[-80,3],shR:[-94,2],thL:[-120,4],shL:[-100,3]},
-  B:{tor:[22,0],uaR:[188,6],faR:[-90,3],uaL:[-80,8],faL:[-80,6],thR:[-80,3],shR:[-94,2],thL:[-120,4],shL:[-100,3]},
-  cue:['Rücken flach, Arm lang','Ellenbogen nach hinten ziehen'],muscles:{p:['lats','upper_back'],s:['biceps','core']}},
- row2:{label:'Vorgebeugtes Rudern',equip:'bb',cam:{yaw:-32,pitch:10},
-  A:{tor:[35,0],ua:[-90,6],fa:[-90,4],th:[-70,6],sh:[-96,4]},
-  B:{tor:[35,0],ua:[170,14],fa:[-80,5],th:[-70,6],sh:[-96,4]},
-  cue:['Oberkörper vorgeneigt','Zum Bauchnabel ziehen'],muscles:{p:['lats','upper_back'],s:['biceps','lower_back']}},
- invrow:{label:'Tischrudern',equip:'barLow',cam:{yaw:12,pitch:10},anchor:{pt:'hand',y:108},level:'heel',levelY:2,
-  A:{tor:[154,0],ua:[90,8],fa:[90,6],th:[-26,3],sh:[-26,2],ft:[60,0]},
-  B:{tor:[168,0],ua:[-140,25],fa:[60,8],th:[-12,3],sh:[-12,2],ft:[75,0]},
-  cue:['Arme gestreckt, Körper gerade','Brust zur Stange ziehen'],muscles:{p:['upper_back','lats'],s:['biceps','core']}},
- pullup:{label:'Klimmzug',equip:'bar',cam:{yaw:-30,pitch:4},anchor:{pt:'hand',y:190},noGround:1,
-  A:{tor:[92,0],ua:[92,22],fa:[92,8],th:[-94,4],sh:[-100,3]},
-  B:{tor:[84,0],ua:[-100,55],fa:[90,15],th:[-80,4],sh:[-110,3]},
-  cue:['Aus dem toten Hang','Kinn über die Stange'],muscles:{p:['lats','biceps'],s:['upper_back','core']}},
- hangraise:{label:'Hängendes Beinheben',equip:'bar',cam:{yaw:28,pitch:4},anchor:{pt:'hand',y:190},noGround:1,
-  A:{tor:[90,0],ua:[92,20],fa:[92,8],th:[-90,4],sh:[-90,3]},
-  B:{tor:[96,0],ua:[92,20],fa:[92,8],th:[0,4],sh:[-60,3]},
-  cue:['Ruhig hängen','Beine kontrolliert anheben'],muscles:{p:['core','hip_flexors'],s:['lats','obliques']}},
- press:{label:'Überkopfdrücken',equip:'kb',cam:{yaw:35,pitch:8},
-  A:{tor:[90,0],uaR:[-100,30],faR:[95,-8],uaL:[-90,8],faL:[-90,8],th:[-90,6],sh:[-90,4]},
-  B:{tor:[90,0],uaR:[90,8],faR:[90,4],uaL:[-90,8],faL:[-90,8],th:[-90,6],sh:[-90,4]},
-  cue:['Gewicht auf Schulterhöhe','Arm gestreckt über den Kopf'],muscles:{p:['shoulders','triceps'],s:['upper_back','core']}},
- press2:{label:'Schulterdrücken',equip:'db',cam:{yaw:70,pitch:6},
-  A:{tor:[90,0],ua:[-90,80],fa:[90,-4],th:[-90,6],sh:[-90,4]},
-  B:{tor:[90,0],ua:[90,16],fa:[90,8],th:[-90,6],sh:[-90,4]},
-  cue:['Ellenbogen auf Schulterhöhe','Nach oben drücken'],muscles:{p:['shoulders','triceps'],s:['upper_back','core']}},
- lateral:{label:'Seitheben',equip:'db',cam:{yaw:78,pitch:6},
-  A:{tor:[90,0],ua:[-90,9],fa:[-90,11],th:[-90,5],sh:[-90,4]},
-  B:{tor:[90,0],ua:[-90,84],fa:[-90,86],th:[-90,5],sh:[-90,4]},
-  cue:['Arme locker hängen','Bis Schulterhöhe heben'],muscles:{p:['shoulders'],s:['upper_back']}},
- frontraise:{label:'Frontheben',equip:'db',cam:{yaw:25,pitch:6},
-  A:{tor:[90,0],ua:[-86,8],fa:[-86,8],th:[-90,5],sh:[-90,4]},
-  B:{tor:[90,0],ua:[0,8],fa:[0,8],th:[-90,5],sh:[-90,4]},
-  cue:['Arme vor dem Körper','Bis Schulterhöhe heben'],muscles:{p:['shoulders'],s:['chest','core']}},
- curl:{label:'Bizeps Curl',equip:'db',cam:{yaw:28,pitch:6},
-  A:{tor:[90,0],ua:[-92,8],fa:[-88,8],th:[-90,5],sh:[-90,4]},
-  B:{tor:[90,0],ua:[-96,8],fa:[95,4],th:[-90,5],sh:[-90,4]},
-  cue:['Ellenbogen am Körper','Gewicht zur Schulter rollen'],muscles:{p:['biceps'],s:['forearms']}},
- dip:{label:'Dips',equip:'bench',cam:{yaw:30,pitch:10},anchor:{pt:'hand',y:42},
-  A:{tor:[90,0],ua:[-96,10],fa:[-92,8],th:[-31,4],sh:[-31,3],ft:[60,6]},
-  B:{tor:[88,0],ua:[-165,14],fa:[-62,8],th:[-12,4],sh:[-12,3],ft:[70,6]},
-  cue:['Hände auf der Kante, Arme lang','Ellenbogen nach hinten beugen'],muscles:{p:['triceps'],s:['chest','shoulders']}},
- bench:{label:'Bankdrücken',equip:'benchbb',cam:{yaw:28,pitch:16},anchor:{pt:'pel',y:46},
-  A:{tor:[180,0],ua:[90,14],fa:[90,8],th:[0,14],sh:[-90,10],ft:[0,8]},
-  B:{tor:[180,0],ua:[-90,70],fa:[90,4],th:[0,14],sh:[-90,10],ft:[0,8]},
-  cue:['Arme gestreckt über der Brust','Kontrolliert zur Brust senken'],muscles:{p:['chest','triceps'],s:['shoulders']}},
- twist:{label:'Russian Twist',equip:'chest',cam:{yaw:62,pitch:14},anchor:{pt:'pel',y:9},
-  A:{tor:[125,0],tw:-40,armTw:1,ua:[-25,-12],fa:[0,-40],th:[40,8],sh:[-25,5],ft:[0,10]},
-  B:{tor:[125,0],tw:40,armTw:1,ua:[-25,-12],fa:[0,-40],th:[40,8],sh:[-25,5],ft:[0,10]},
-  cue:['Oberkörper zurückgelehnt','Von Seite zu Seite drehen'],muscles:{p:['obliques','core'],s:['hip_flexors']}},
- deadbug:{label:'Dead Bug',cam:{yaw:30,pitch:16},anchor:{pt:'pel',y:9},
-  A:{tor:[180,0],ua:[90,8],fa:[90,8],th:[90,5],sh:[0,4],ft:[60,0]},
-  B:{tor:[180,0],uaR:[170,8],faR:[172,8],uaL:[90,8],faL:[90,8],thR:[90,5],shR:[0,4],thL:[6,5],shL:[4,4],ftR:[60,0],ftL:[40,0]},
-  cue:['Rückenlage, Arme und Knie oben','Arm und Gegenbein strecken'],muscles:{p:['core'],s:['hip_flexors']}},
- birddog:{label:'Bird Dog',cam:{yaw:32,pitch:12},anchor:{pt:'kneeL',y:6},
-  A:{tor:[2,0],ua:[-90,6],fa:[-90,6],th:[-90,5],sh:[180,4],ft:[175,0]},
-  B:{tor:[2,0],uaR:[2,6],faR:[2,6],uaL:[-90,6],faL:[-90,6],thL:[-90,5],shL:[180,4],thR:[178,5],shR:[178,4],ftL:[175,0],ftR:[-100,0]},
-  cue:['Vierfüßlerstand','Arm und Gegenbein lang machen'],muscles:{p:['core','glutes'],s:['lower_back','shoulders']}},
- kickback:{label:'Glute Kick-back',cam:{yaw:-28,pitch:12},anchor:{pt:'kneeL',y:6},
-  A:{tor:[2,0],ua:[-90,6],fa:[-90,6],th:[-90,5],sh:[180,4],ft:[175,0]},
-  B:{tor:[2,0],ua:[-90,6],fa:[-90,6],thL:[-90,5],shL:[180,4],thR:[168,5],shR:[100,4],ftL:[175,0],ftR:[170,0]},
-  cue:['Vierfüßlerstand','Ferse Richtung Decke drücken'],muscles:{p:['glutes'],s:['hams','core']}},
- superman:{label:'Superman',cam:{yaw:-30,pitch:12},anchor:{pt:'pel',y:9},
-  A:{tor:[2,0],ua:[2,14],fa:[2,10],th:[-178,4],sh:[-178,3],ft:[-100,0]},
-  B:{tor:[14,0],ua:[18,14],fa:[18,10],th:[-166,4],sh:[-166,3],ft:[-140,0]},
-  cue:['Bauchlage, Arme lang','Arme und Beine leicht anheben'],muscles:{p:['lower_back','glutes'],s:['upper_back','hams']}},
- hollow:{label:'Hollow Body Hold',cam:{yaw:28,pitch:14},anchor:{pt:'pel',y:9},T:3600,
-  A:{tor:[160,0],ua:[170,10],fa:[172,8],th:[22,4],sh:[22,3],ft:[60,0]},
-  B:{tor:[158,0],ua:[168,10],fa:[170,8],th:[24,4],sh:[24,3],ft:[60,0]},
-  cue:['Unterer Rücken am Boden','Arme und Beine lang halten'],muscles:{p:['core'],s:['hip_flexors']}},
- wallsit:{label:'Wall Sit',equip:'wall',cam:{yaw:28,pitch:8},T:3600,
-  A:{tor:[90,0],ua:[-90,8],fa:[-90,8],th:[0,8],sh:[-90,6],ft:[0,8]},
-  B:{tor:[90,0],ua:[-90,8],fa:[-90,8],th:[-2,8],sh:[-90,6],ft:[0,8]},
-  cue:['Rücken an der Wand','Oberschenkel waagerecht halten'],muscles:{p:['quads'],s:['glutes','calves']}},
- jack:{label:'Hampelmann',cam:{yaw:90,pitch:4},T:1300,
-  A:{tor:[90,0],ua:[-90,8],fa:[-90,8],th:[-90,4],sh:[-90,3]},
-  B:{tor:[90,0],ua:[-90,160],fa:[-90,172],th:[-90,16],sh:[-90,14]},
-  cue:['Beine zusammen','Springen, Arme über den Kopf'],muscles:{p:['calves','shoulders'],s:['quads','glutes']}},
- highknees:{label:'High Knees',cam:{yaw:35,pitch:6},T:1000,anchor:{pt:'ank',y:4},
-  A:{tor:[92,0],uaR:[-120,8],faR:[-60,8],uaL:[-50,8],faL:[40,8],thR:[0,4],shR:[-90,3],thL:[-90,4],shL:[-90,3]},
-  B:{tor:[92,0],uaL:[-120,8],faL:[-60,8],uaR:[-50,8],faR:[40,8],thL:[0,4],shL:[-90,3],thR:[-90,4],shR:[-90,3]},
-  cue:['Knie bis Hüfthöhe','Schnell wechseln'],muscles:{p:['hip_flexors','quads'],s:['calves','core']}},
- clean:{label:'Kettlebell Clean',equip:'kb',cam:{yaw:-35,pitch:8},
-  A:{tor:[42,0],uaR:[-110,4],faR:[-115,3],uaL:[-80,10],faL:[-80,10],th:[-62,7],sh:[-96,4],ft:[0,10]},
-  B:{tor:[90,0],uaR:[-100,22],faR:[100,-10],uaL:[-90,8],faL:[-90,8],th:[-90,6],sh:[-90,4],ft:[0,10]},
-  cue:['Hüfte zurück, Gewicht hinten','In die Rack-Position am Körper'],muscles:{p:['glutes','hams'],s:['upper_back','biceps','core']}},
- snatch:{label:'Kettlebell Snatch',equip:'kb',cam:{yaw:-35,pitch:8},
-  A:{tor:[42,0],uaR:[-110,4],faR:[-115,3],uaL:[-80,10],faL:[-80,10],th:[-62,7],sh:[-96,4],ft:[0,10]},
-  B:{tor:[90,0],uaR:[90,8],faR:[90,4],uaL:[-90,8],faL:[-90,8],th:[-90,6],sh:[-90,4],ft:[0,10]},
-  cue:['Hüfte zurück','In einem Zug über den Kopf'],muscles:{p:['glutes','shoulders'],s:['hams','upper_back','core']}},
- highpull:{label:'High Pull',equip:'kb2',cam:{yaw:-35,pitch:8},
-  A:{tor:[42,0],ua:[-110,4],fa:[-115,3],th:[-62,7],sh:[-96,4],ft:[0,10]},
-  B:{tor:[92,0],ua:[-170,50],fa:[-20,-40],th:[-90,6],sh:[-90,4],ft:[0,10]},
-  cue:['Hüfte zurück','Ellenbogen hoch und nach außen'],muscles:{p:['upper_back','glutes'],s:['shoulders','hams']}},
-};
-// Übungsname → Muster (Reihenfolge: spezifisch vor allgemein)
+// ─── Übungsbilder: free-exercise-db (github.com/yuhonas/free-exercise-db) ─────────
+// Je Übung zwei Fotos (Start/Ende). Zuordnung: eigene Wahl → Bibliothek → englischer Name der KI → Bewegungsmuster.
+const EXIMG_IDS='3_4_Sit-Up|90_90_Hamstring|Ab_Crunch_Machine|Ab_Roller|Adductor|Adductor_Groin|Advanced_Kettlebell_Windmill|Air_Bike|All_Fours_Quad_Stretch|Alternate_Hammer_Curl|Alternate_Heel_Touchers|Alternate_Incline_Dumbbell_Curl|Alternate_Leg_Diagonal_Bound|Alternating_Cable_Shoulder_Press|Alternating_Deltoid_Raise|Alternating_Floor_Press|Alternating_Hang_Clean|Alternating_Kettlebell_Press|Alternating_Kettlebell_Row|Alternating_Renegade_Row|Ankle_Circles|Ankle_On_The_Knee|Anterior_Tibialis-SMR|Anti-Gravity_Press|Arm_Circles|Arnold_Dumbbell_Press|Around_The_Worlds|Atlas_Stone_Trainer|Atlas_Stones|Axle_Deadlift|Back_Flyes_-_With_Bands|Backward_Drag|Backward_Medicine_Ball_Throw|Balance_Board|Ball_Leg_Curl|Band_Assisted_Pull-Up|Band_Good_Morning|Band_Good_Morning_Pull_Through|Band_Hip_Adductions|Band_Pull_Apart|Band_Skull_Crusher|Barbell_Ab_Rollout|Barbell_Ab_Rollout_-_On_Knees|Barbell_Bench_Press_-_Medium_Grip|Barbell_Curl|Barbell_Curls_Lying_Against_An_Incline|Barbell_Deadlift|Barbell_Full_Squat|Barbell_Glute_Bridge|Barbell_Guillotine_Bench_Press|Barbell_Hack_Squat|Barbell_Hip_Thrust|Barbell_Incline_Bench_Press_-_Medium_Grip|Barbell_Incline_Shoulder_Raise|Barbell_Lunge|Barbell_Rear_Delt_Row|Barbell_Rollout_from_Bench|Barbell_Seated_Calf_Raise|Barbell_Shoulder_Press|Barbell_Shrug|Barbell_Shrug_Behind_The_Back|Barbell_Side_Bend|Barbell_Side_Split_Squat|Barbell_Squat|Barbell_Squat_To_A_Bench|Barbell_Step_Ups|Barbell_Walking_Lunge|Battling_Ropes|Bear_Crawl_Sled_Drags|Behind_Head_Chest_Stretch|Bench_Dips|Bench_Jump|Bench_Press_-_Powerlifting|Bench_Press_-_With_Bands|Bench_Press_with_Chains|Bench_Sprint|Bent-Arm_Barbell_Pullover|Bent-Arm_Dumbbell_Pullover|Bent-Knee_Hip_Raise|Bent_Over_Barbell_Row|Bent_Over_Dumbbell_Rear_Delt_Raise_With_Head_On_Bench|Bent_Over_Low-Pulley_Side_Lateral|Bent_Over_One-Arm_Long_Bar_Row|Bent_Over_Two-Arm_Long_Bar_Row|Bent_Over_Two-Dumbbell_Row|Bent_Over_Two-Dumbbell_Row_With_Palms_In|Bent_Press|Bicycling|Bicycling_Stationary|Board_Press|Body-Up|Body_Tricep_Press|Bodyweight_Flyes|Bodyweight_Mid_Row|Bodyweight_Squat|Bodyweight_Walking_Lunge|Bosu_Ball_Cable_Crunch_With_Side_Bends|Bottoms-Up_Clean_From_The_Hang_Position|Bottoms_Up|Box_Jump_Multiple_Response|Box_Skip|Box_Squat|Box_Squat_with_Bands|Box_Squat_with_Chains|Brachialis-SMR|Bradford_Rocky_Presses|Butt-Ups|Butt_Lift_Bridge|Butterfly|Cable_Chest_Press|Cable_Crossover|Cable_Crunch|Cable_Deadlifts|Cable_Hammer_Curls_-_Rope_Attachment|Cable_Hip_Adduction|Cable_Incline_Pushdown|Cable_Incline_Triceps_Extension|Cable_Internal_Rotation|Cable_Iron_Cross|Cable_Judo_Flip|Cable_Lying_Triceps_Extension|Cable_One_Arm_Tricep_Extension|Cable_Preacher_Curl|Cable_Rear_Delt_Fly|Cable_Reverse_Crunch|Cable_Rope_Overhead_Triceps_Extension|Cable_Rope_Rear-Delt_Rows|Cable_Russian_Twists|Cable_Seated_Crunch|Cable_Seated_Lateral_Raise|Cable_Shoulder_Press|Cable_Shrugs|Cable_Wrist_Curl|Calf-Machine_Shoulder_Shrug|Calf_Press|Calf_Press_On_The_Leg_Press_Machine|Calf_Raise_On_A_Dumbbell|Calf_Raises_-_With_Bands|Calf_Stretch_Elbows_Against_Wall|Calf_Stretch_Hands_Against_Wall|Calves-SMR|Car_Deadlift|Car_Drivers|Carioca_Quick_Step|Cat_Stretch|Catch_and_Overhead_Throw|Chain_Handle_Extension|Chain_Press|Chair_Leg_Extended_Stretch|Chair_Lower_Back_Stretch|Chair_Squat|Chair_Upper_Body_Stretch|Chest_And_Front_Of_Shoulder_Stretch|Chest_Push_from_3_point_stance|Chest_Push_multiple_response|Chest_Push_single_response|Chest_Push_with_Run_Release|Chest_Stretch_on_Stability_Ball|Childs_Pose|Chin-Up|Chin_To_Chest_Stretch|Circus_Bell|Clean|Clean_Deadlift|Clean_Pull|Clean_Shrug|Clean_and_Jerk|Clean_and_Press|Clean_from_Blocks|Clock_Push-Up|Close-Grip_Barbell_Bench_Press|Close-Grip_Dumbbell_Press|Close-Grip_EZ-Bar_Curl_with_Band|Close-Grip_EZ-Bar_Press|Close-Grip_EZ_Bar_Curl|Close-Grip_Front_Lat_Pulldown|Close-Grip_Push-Up_off_of_a_Dumbbell|Close-Grip_Standing_Barbell_Curl|Cocoons|Conans_Wheel|Concentration_Curls|Cross-Body_Crunch|Cross_Body_Hammer_Curl|Cross_Over_-_With_Bands|Crossover_Reverse_Lunge|Crucifix|Crunch_-_Hands_Overhead|Crunch_-_Legs_On_Exercise_Ball|Crunches|Cuban_Press|Dancers_Stretch|Dead_Bug|Deadlift_with_Bands|Deadlift_with_Chains|Decline_Barbell_Bench_Press|Decline_Close-Grip_Bench_To_Skull_Crusher|Decline_Crunch|Decline_Dumbbell_Bench_Press|Decline_Dumbbell_Flyes|Decline_Dumbbell_Triceps_Extension|Decline_EZ_Bar_Triceps_Extension|Decline_Oblique_Crunch|Decline_Push-Up|Decline_Reverse_Crunch|Decline_Smith_Press|Deficit_Deadlift|Depth_Jump_Leap|Dip_Machine|Dips_-_Chest_Version|Dips_-_Triceps_Version|Donkey_Calf_Raises|Double_Kettlebell_Alternating_Hang_Clean|Double_Kettlebell_Jerk|Double_Kettlebell_Push_Press|Double_Kettlebell_Snatch|Double_Kettlebell_Windmill|Double_Leg_Butt_Kick|Downward_Facing_Balance|Drag_Curl|Drop_Push|Dumbbell_Alternate_Bicep_Curl|Dumbbell_Bench_Press|Dumbbell_Bench_Press_with_Neutral_Grip|Dumbbell_Bicep_Curl|Dumbbell_Clean|Dumbbell_Floor_Press|Dumbbell_Flyes|Dumbbell_Incline_Row|Dumbbell_Incline_Shoulder_Raise|Dumbbell_Lunges|Dumbbell_Lying_One-Arm_Rear_Lateral_Raise|Dumbbell_Lying_Pronation|Dumbbell_Lying_Rear_Lateral_Raise|Dumbbell_Lying_Supination|Dumbbell_One-Arm_Shoulder_Press|Dumbbell_One-Arm_Triceps_Extension|Dumbbell_One-Arm_Upright_Row|Dumbbell_Prone_Incline_Curl|Dumbbell_Raise|Dumbbell_Rear_Lunge|Dumbbell_Scaption|Dumbbell_Seated_Box_Jump|Dumbbell_Seated_One-Leg_Calf_Raise|Dumbbell_Shoulder_Press|Dumbbell_Shrug|Dumbbell_Side_Bend|Dumbbell_Squat|Dumbbell_Squat_To_A_Bench|Dumbbell_Step_Ups|Dumbbell_Tricep_Extension_-Pronated_Grip|Dynamic_Back_Stretch|Dynamic_Chest_Stretch|EZ-Bar_Curl|EZ-Bar_Skullcrusher|Elbow_Circles|Elbow_to_Knee|Elbows_Back|Elevated_Back_Lunge|Elevated_Cable_Rows|Elliptical_Trainer|Exercise_Ball_Crunch|Exercise_Ball_Pull-In|Extended_Range_One-Arm_Kettlebell_Floor_Press|External_Rotation|External_Rotation_with_Band|External_Rotation_with_Cable|Face_Pull|Farmers_Walk|Fast_Skipping|Finger_Curls|Flat_Bench_Cable_Flyes|Flat_Bench_Leg_Pull-In|Flat_Bench_Lying_Leg_Raise|Flexor_Incline_Dumbbell_Curls|Floor_Glute-Ham_Raise|Floor_Press|Floor_Press_with_Chains|Flutter_Kicks|Foot-SMR|Forward_Drag_with_Press|Frankenstein_Squat|Freehand_Jump_Squat|Frog_Hops|Frog_Sit-Ups|Front_Barbell_Squat|Front_Barbell_Squat_To_A_Bench|Front_Box_Jump|Front_Cable_Raise|Front_Cone_Hops_or_hurdle_hops|Front_Dumbbell_Raise|Front_Incline_Dumbbell_Raise|Front_Leg_Raises|Front_Plate_Raise|Front_Raise_And_Pullover|Front_Squat_Clean_Grip|Front_Squats_With_Two_Kettlebells|Front_Two-Dumbbell_Raise|Full_Range-Of-Motion_Lat_Pulldown|Gironda_Sternum_Chins|Glute_Ham_Raise|Glute_Kickback|Goblet_Squat|Good_Morning|Good_Morning_off_Pins|Gorilla_Chin_Crunch|Groin_and_Back_Stretch|Groiners|Hack_Squat|Hammer_Curls|Hammer_Grip_Incline_DB_Bench_Press|Hamstring-SMR|Hamstring_Stretch|Handstand_Push-Ups|Hang_Clean|Hang_Clean_-_Below_the_Knees|Hang_Snatch|Hang_Snatch_-_Below_Knees|Hanging_Bar_Good_Morning|Hanging_Leg_Raise|Hanging_Pike|Heaving_Snatch_Balance|Heavy_Bag_Thrust|High_Cable_Curls|Hip_Circles_prone|Hip_Extension_with_Bands|Hip_Flexion_with_Band|Hip_Lift_with_Band|Hug_A_Ball|Hug_Knees_To_Chest|Hurdle_Hops|Hyperextensions_Back_Extensions|Hyperextensions_With_No_Hyperextension_Bench|IT_Band_and_Glute_Stretch|Iliotibial_Tract-SMR|Inchworm|Incline_Barbell_Triceps_Extension|Incline_Bench_Pull|Incline_Cable_Chest_Press|Incline_Cable_Flye|Incline_Dumbbell_Bench_With_Palms_Facing_In|Incline_Dumbbell_Curl|Incline_Dumbbell_Flyes|Incline_Dumbbell_Flyes_-_With_A_Twist|Incline_Dumbbell_Press|Incline_Hammer_Curls|Incline_Inner_Biceps_Curl|Incline_Push-Up|Incline_Push-Up_Close-Grip|Incline_Push-Up_Depth_Jump|Incline_Push-Up_Medium|Incline_Push-Up_Reverse_Grip|Incline_Push-Up_Wide|Intermediate_Groin_Stretch|Intermediate_Hip_Flexor_and_Quad_Stretch|Internal_Rotation_with_Band|Inverted_Row|Inverted_Row_with_Straps|Iron_Cross|Iron_Crosses_stretch|Isometric_Chest_Squeezes|Isometric_Neck_Exercise_-_Front_And_Back|Isometric_Neck_Exercise_-_Sides|Isometric_Wipers|JM_Press|Jackknife_Sit-Up|Janda_Sit-Up|Jefferson_Squats|Jerk_Balance|Jerk_Dip_Squat|Jogging_Treadmill|Keg_Load|Kettlebell_Arnold_Press|Kettlebell_Dead_Clean|Kettlebell_Figure_8|Kettlebell_Halo|Kettlebell_Halo_With_Overhead_Extension|Kettlebell_Hang_Clean|Kettlebell_One-Legged_Deadlift|Kettlebell_Overhead_Triceps_Extension|Kettlebell_Pass_Between_The_Legs|Kettlebell_Pirate_Ships|Kettlebell_Pistol_Squat|Kettlebell_Seated_Press|Kettlebell_Seesaw_Press|Kettlebell_Sumo_High_Pull|Kettlebell_Thruster|Kettlebell_Turkish_Get-Up_Lunge_style|Kettlebell_Turkish_Get-Up_Squat_style|Kettlebell_Windmill|Kipping_Muscle_Up|Knee_Across_The_Body|Knee_Circles|Knee_Hip_Raise_On_Parallel_Bars|Knee_Tuck_Jump|Kneeling_Arm_Drill|Kneeling_Cable_Crunch_With_Alternating_Oblique_Twists|Kneeling_Cable_Triceps_Extension|Kneeling_Forearm_Stretch|Kneeling_High_Pulley_Row|Kneeling_Hip_Flexor|Kneeling_Jump_Squat|Kneeling_Single-Arm_High_Pulley_Row|Kneeling_Squat|Landmine_180s|Landmine_Linear_Jammer|Lateral_Bound|Lateral_Box_Jump|Lateral_Cone_Hops|Lateral_Raise_-_With_Bands|Latissimus_Dorsi-SMR|Leg-Over_Floor_Press|Leg-Up_Hamstring_Stretch|Leg_Extensions|Leg_Lift|Leg_Press|Leg_Pull-In|Leverage_Chest_Press|Leverage_Deadlift|Leverage_Decline_Chest_Press|Leverage_High_Row|Leverage_Incline_Chest_Press|Leverage_Iso_Row|Leverage_Shoulder_Press|Leverage_Shrug|Linear_3-Part_Start_Technique|Linear_Acceleration_Wall_Drill|Linear_Depth_Jump|Log_Lift|London_Bridges|Looking_At_Ceiling|Low_Cable_Crossover|Low_Cable_Triceps_Extension|Low_Pulley_Row_To_Neck|Lower_Back-SMR|Lower_Back_Curl|Lunge_Pass_Through|Lunge_Sprint|Lying_Bent_Leg_Groin|Lying_Cable_Curl|Lying_Cambered_Barbell_Row|Lying_Close-Grip_Bar_Curl_On_High_Pulley|Lying_Close-Grip_Barbell_Triceps_Extension_Behind_The_Head|Lying_Close-Grip_Barbell_Triceps_Press_To_Chin|Lying_Crossover|Lying_Dumbbell_Tricep_Extension|Lying_Face_Down_Plate_Neck_Resistance|Lying_Face_Up_Plate_Neck_Resistance|Lying_Glute|Lying_Hamstring|Lying_High_Bench_Barbell_Curl|Lying_Leg_Curls|Lying_Machine_Squat|Lying_One-Arm_Lateral_Raise|Lying_Prone_Quadriceps|Lying_Rear_Delt_Raise|Lying_Supine_Dumbbell_Curl|Lying_T-Bar_Row|Lying_Triceps_Press|Machine_Bench_Press|Machine_Bicep_Curl|Machine_Preacher_Curls|Machine_Shoulder_Military_Press|Machine_Triceps_Extension|Medicine_Ball_Chest_Pass|Medicine_Ball_Full_Twist|Medicine_Ball_Scoop_Throw|Middle_Back_Shrug|Middle_Back_Stretch|Mixed_Grip_Chin|Monster_Walk|Mountain_Climbers|Moving_Claw_Series|Muscle_Snatch|Muscle_Up|Narrow_Stance_Hack_Squats|Narrow_Stance_Leg_Press|Narrow_Stance_Squats|Natural_Glute_Ham_Raise|Neck-SMR|Neck_Press|Oblique_Crunches|Oblique_Crunches_-_On_The_Floor|Olympic_Squat|On-Your-Back_Quad_Stretch|On_Your_Side_Quad_Stretch|One-Arm_Dumbbell_Row|One-Arm_Flat_Bench_Dumbbell_Flye|One-Arm_High-Pulley_Cable_Side_Bends|One-Arm_Incline_Lateral_Raise|One-Arm_Kettlebell_Clean|One-Arm_Kettlebell_Clean_and_Jerk|One-Arm_Kettlebell_Floor_Press|One-Arm_Kettlebell_Jerk|One-Arm_Kettlebell_Military_Press_To_The_Side|One-Arm_Kettlebell_Para_Press|One-Arm_Kettlebell_Push_Press|One-Arm_Kettlebell_Row|One-Arm_Kettlebell_Snatch|One-Arm_Kettlebell_Split_Jerk|One-Arm_Kettlebell_Split_Snatch|One-Arm_Kettlebell_Swings|One-Arm_Long_Bar_Row|One-Arm_Medicine_Ball_Slam|One-Arm_Open_Palm_Kettlebell_Clean|One-Arm_Overhead_Kettlebell_Squats|One-Arm_Side_Deadlift|One-Arm_Side_Laterals|One-Legged_Cable_Kickback|One_Arm_Against_Wall|One_Arm_Chin-Up|One_Arm_Dumbbell_Bench_Press|One_Arm_Dumbbell_Preacher_Curl|One_Arm_Floor_Press|One_Arm_Lat_Pulldown|One_Arm_Pronated_Dumbbell_Triceps_Extension|One_Arm_Supinated_Dumbbell_Triceps_Extension|One_Half_Locust|One_Handed_Hang|One_Knee_To_Chest|One_Leg_Barbell_Squat|Open_Palm_Kettlebell_Clean|Otis-Up|Overhead_Cable_Curl|Overhead_Lat|Overhead_Slam|Overhead_Squat|Overhead_Stretch|Overhead_Triceps|Pallof_Press|Pallof_Press_With_Rotation|Palms-Down_Dumbbell_Wrist_Curl_Over_A_Bench|Palms-Down_Wrist_Curl_Over_A_Bench|Palms-Up_Barbell_Wrist_Curl_Over_A_Bench|Palms-Up_Dumbbell_Wrist_Curl_Over_A_Bench|Parallel_Bar_Dip|Pelvic_Tilt_Into_Bridge|Peroneals-SMR|Peroneals_Stretch|Physioball_Hip_Bridge|Pin_Presses|Piriformis-SMR|Plank|Plate_Pinch|Plate_Twist|Platform_Hamstring_Slides|Plie_Dumbbell_Squat|Plyo_Kettlebell_Pushups|Plyo_Push-up|Posterior_Tibialis_Stretch|Power_Clean|Power_Clean_from_Blocks|Power_Jerk|Power_Partials|Power_Snatch|Power_Snatch_from_Blocks|Power_Stairs|Preacher_Curl|Preacher_Hammer_Dumbbell_Curl|Press_Sit-Up|Prone_Manual_Hamstring|Prowler_Sprint|Pull_Through|Pullups|Push-Up_Wide|Push-Ups_-_Close_Triceps_Position|Push-Ups_With_Feet_Elevated|Push-Ups_With_Feet_On_An_Exercise_Ball|Push_Press|Push_Press_-_Behind_the_Neck|Push_Up_to_Side_Plank|Pushups|Pushups_Close_and_Wide_Hand_Positions|Pyramid|Quad_Stretch|Quadriceps-SMR|Quick_Leap|Rack_Delivery|Rack_Pull_with_Bands|Rack_Pulls|Rear_Leg_Raises|Recumbent_Bike|Return_Push_from_Stance|Reverse_Band_Bench_Press|Reverse_Band_Box_Squat|Reverse_Band_Deadlift|Reverse_Band_Power_Squat|Reverse_Band_Sumo_Deadlift|Reverse_Barbell_Curl|Reverse_Barbell_Preacher_Curls|Reverse_Cable_Curl|Reverse_Crunch|Reverse_Flyes|Reverse_Flyes_With_External_Rotation|Reverse_Grip_Bent-Over_Rows|Reverse_Grip_Triceps_Pushdown|Reverse_Hyperextension|Reverse_Machine_Flyes|Reverse_Plate_Curls|Reverse_Triceps_Bench_Press|Rhomboids-SMR|Rickshaw_Carry|Rickshaw_Deadlift|Ring_Dips|Rocket_Jump|Rocking_Standing_Calf_Raise|Rocky_Pull-Ups_Pulldowns|Romanian_Deadlift|Romanian_Deadlift_from_Deficit|Rope_Climb|Rope_Crunch|Rope_Jumping|Rope_Straight-Arm_Pulldown|Round_The_World_Shoulder_Stretch|Rowing_Stationary|Runners_Stretch|Running_Treadmill|Russian_Twist|Sandbag_Load|Scapular_Pull-Up|Scissor_Kick|Scissors_Jump|Seated_Band_Hamstring_Curl|Seated_Barbell_Military_Press|Seated_Barbell_Twist|Seated_Bent-Over_One-Arm_Dumbbell_Triceps_Extension|Seated_Bent-Over_Rear_Delt_Raise|Seated_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension|Seated_Biceps|Seated_Cable_Rows|Seated_Cable_Shoulder_Press|Seated_Calf_Raise|Seated_Calf_Stretch|Seated_Close-Grip_Concentration_Barbell_Curl|Seated_Dumbbell_Curl|Seated_Dumbbell_Inner_Biceps_Curl|Seated_Dumbbell_Palms-Down_Wrist_Curl|Seated_Dumbbell_Palms-Up_Wrist_Curl|Seated_Dumbbell_Press|Seated_Flat_Bench_Leg_Pull-In|Seated_Floor_Hamstring_Stretch|Seated_Front_Deltoid|Seated_Glute|Seated_Good_Mornings|Seated_Hamstring|Seated_Hamstring_and_Calf_Stretch|Seated_Head_Harness_Neck_Resistance|Seated_Leg_Curl|Seated_Leg_Tucks|Seated_One-Arm_Dumbbell_Palms-Down_Wrist_Curl|Seated_One-Arm_Dumbbell_Palms-Up_Wrist_Curl|Seated_One-arm_Cable_Pulley_Rows|Seated_Overhead_Stretch|Seated_Palm-Up_Barbell_Wrist_Curl|Seated_Palms-Down_Barbell_Wrist_Curl|Seated_Side_Lateral_Raise|Seated_Triceps_Press|Seated_Two-Arm_Palms-Up_Low-Pulley_Wrist_Curl|See-Saw_Press_Alternating_Side_Press|Shotgun_Row|Shoulder_Circles|Shoulder_Press_-_With_Bands|Shoulder_Raise|Shoulder_Stretch|Side-Lying_Floor_Stretch|Side_Bridge|Side_Hop-Sprint|Side_Jackknife|Side_Lateral_Raise|Side_Laterals_to_Front_Raise|Side_Leg_Raises|Side_Lying_Groin_Stretch|Side_Neck_Stretch|Side_Standing_Long_Jump|Side_To_Side_Chins|Side_Wrist_Pull|Side_to_Side_Box_Shuffle|Single-Arm_Cable_Crossover|Single-Arm_Linear_Jammer|Single-Arm_Push-Up|Single-Cone_Sprint_Drill|Single-Leg_High_Box_Squat|Single-Leg_Hop_Progression|Single-Leg_Lateral_Hop|Single-Leg_Leg_Extension|Single-Leg_Stride_Jump|Single_Dumbbell_Raise|Single_Leg_Butt_Kick|Single_Leg_Glute_Bridge|Single_Leg_Push-off|Sit-Up|Sit_Squats|Skating|Sled_Drag_-_Harness|Sled_Overhead_Backward_Walk|Sled_Overhead_Triceps_Extension|Sled_Push|Sled_Reverse_Flye|Sled_Row|Sledgehammer_Swings|Smith_Incline_Shoulder_Raise|Smith_Machine_Behind_the_Back_Shrug|Smith_Machine_Bench_Press|Smith_Machine_Bent_Over_Row|Smith_Machine_Calf_Raise|Smith_Machine_Close-Grip_Bench_Press|Smith_Machine_Decline_Press|Smith_Machine_Hang_Power_Clean|Smith_Machine_Hip_Raise|Smith_Machine_Incline_Bench_Press|Smith_Machine_Leg_Press|Smith_Machine_One-Arm_Upright_Row|Smith_Machine_Overhead_Shoulder_Press|Smith_Machine_Pistol_Squat|Smith_Machine_Reverse_Calf_Raises|Smith_Machine_Squat|Smith_Machine_Stiff-Legged_Deadlift|Smith_Machine_Upright_Row|Smith_Single-Leg_Split_Squat|Snatch|Snatch_Balance|Snatch_Deadlift|Snatch_Pull|Snatch_Shrug|Snatch_from_Blocks|Speed_Band_Overhead_Triceps|Speed_Box_Squat|Speed_Squats|Spell_Caster|Spider_Crawl|Spider_Curl|Spinal_Stretch|Split_Clean|Split_Jerk|Split_Jump|Split_Snatch|Split_Squat_with_Dumbbells|Split_Squats|Squat_Jerk|Squat_with_Bands|Squat_with_Chains|Squat_with_Plate_Movers|Squats_-_With_Bands|Stairmaster|Standing_Alternating_Dumbbell_Press|Standing_Barbell_Calf_Raise|Standing_Barbell_Press_Behind_Neck|Standing_Bent-Over_One-Arm_Dumbbell_Triceps_Extension|Standing_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension|Standing_Biceps_Cable_Curl|Standing_Biceps_Stretch|Standing_Bradford_Press|Standing_Cable_Chest_Press|Standing_Cable_Lift|Standing_Cable_Wood_Chop|Standing_Calf_Raises|Standing_Concentration_Curl|Standing_Dumbbell_Calf_Raise|Standing_Dumbbell_Press|Standing_Dumbbell_Reverse_Curl|Standing_Dumbbell_Straight-Arm_Front_Delt_Raise_Above_Head|Standing_Dumbbell_Triceps_Extension|Standing_Dumbbell_Upright_Row|Standing_Elevated_Quad_Stretch|Standing_Front_Barbell_Raise_Over_Head|Standing_Gastrocnemius_Calf_Stretch|Standing_Hamstring_and_Calf_Stretch|Standing_Hip_Circles|Standing_Hip_Flexors|Standing_Inner-Biceps_Curl|Standing_Lateral_Stretch|Standing_Leg_Curl|Standing_Long_Jump|Standing_Low-Pulley_Deltoid_Raise|Standing_Low-Pulley_One-Arm_Triceps_Extension|Standing_Military_Press|Standing_Olympic_Plate_Hand_Squeeze|Standing_One-Arm_Cable_Curl|Standing_One-Arm_Dumbbell_Curl_Over_Incline_Bench|Standing_One-Arm_Dumbbell_Triceps_Extension|Standing_Overhead_Barbell_Triceps_Extension|Standing_Palm-In_One-Arm_Dumbbell_Press|Standing_Palms-In_Dumbbell_Press|Standing_Palms-Up_Barbell_Behind_The_Back_Wrist_Curl|Standing_Pelvic_Tilt|Standing_Rope_Crunch|Standing_Soleus_And_Achilles_Stretch|Standing_Toe_Touches|Standing_Towel_Triceps_Extension|Standing_Two-Arm_Overhead_Throw|Star_Jump|Step-up_with_Knee_Raise|Step_Mill|Stiff-Legged_Barbell_Deadlift|Stiff-Legged_Dumbbell_Deadlift|Stiff_Leg_Barbell_Good_Morning|Stomach_Vacuum|Straight-Arm_Dumbbell_Pullover|Straight-Arm_Pulldown|Straight_Bar_Bench_Mid_Rows|Straight_Raises_on_Incline_Bench|Stride_Jump_Crossover|Sumo_Deadlift|Sumo_Deadlift_with_Bands|Sumo_Deadlift_with_Chains|Superman|Supine_Chest_Throw|Supine_One-Arm_Overhead_Throw|Supine_Two-Arm_Overhead_Throw|Suspended_Fallout|Suspended_Push-Up|Suspended_Reverse_Crunch|Suspended_Row|Suspended_Split_Squat|Svend_Press|T-Bar_Row_with_Handle|Tate_Press|The_Straddle|Thigh_Abductor|Thigh_Adductor|Tire_Flip|Toe_Touchers|Torso_Rotation|Trail_Running_Walking|Trap_Bar_Deadlift|Tricep_Dumbbell_Kickback|Tricep_Side_Stretch|Triceps_Overhead_Extension_with_Rope|Triceps_Pushdown|Triceps_Pushdown_-_Rope_Attachment|Triceps_Pushdown_-_V-Bar_Attachment|Triceps_Stretch|Tuck_Crunch|Two-Arm_Dumbbell_Preacher_Curl|Two-Arm_Kettlebell_Clean|Two-Arm_Kettlebell_Jerk|Two-Arm_Kettlebell_Military_Press|Two-Arm_Kettlebell_Row|Underhand_Cable_Pulldowns|Upper_Back-Leg_Grab|Upper_Back_Stretch|Upright_Barbell_Row|Upright_Cable_Row|Upright_Row_-_With_Bands|Upward_Stretch|V-Bar_Pulldown|V-Bar_Pullup|Vertical_Swing|Walking_Treadmill|Weighted_Ball_Hyperextension|Weighted_Ball_Side_Bend|Weighted_Bench_Dip|Weighted_Crunches|Weighted_Jump_Squat|Weighted_Pull_Ups|Weighted_Sissy_Squat|Weighted_Sit-Ups_-_With_Bands|Weighted_Squat|Wide-Grip_Barbell_Bench_Press|Wide-Grip_Decline_Barbell_Bench_Press|Wide-Grip_Decline_Barbell_Pullover|Wide-Grip_Lat_Pulldown|Wide-Grip_Pulldown_Behind_The_Neck|Wide-Grip_Rear_Pull-Up|Wide-Grip_Standing_Barbell_Curl|Wide_Stance_Barbell_Squat|Wide_Stance_Stiff_Legs|Wind_Sprints|Windmills|Worlds_Greatest_Stretch|Wrist_Circles|Wrist_Roller|Wrist_Rotations_with_Straight_Bar|Yoke_Walk|Zercher_Squats|Zottman_Curl|Zottman_Preacher_Curl'.split('|');
+const _EXIMG_SET=new Set(EXIMG_IDS);
+const EXIMG_LIB={"inverted row (tischrudern)": "Inverted_Row", "negativ-klimmzug": "Pullups", "pike push-up": "", "australian pull-up": "Inverted_Row", "hollow body hold": "", "superman": "Superman", "bird dog": "", "push-up": "Pushups", "knie push-up": "", "glute bridge": "Butt_Lift_Bridge", "plank": "Plank", "dead bug": "Dead_Bug", "mountain climber": "Mountain_Climbers", "klimmzug": "Pullups", "negativer klimmzug": "Pullups", "ausfallschritt": "Bodyweight_Walking_Lunge", "reverse lunge": "Dumbbell_Rear_Lunge", "glute kick-back": "Glute_Kickback", "shoulder tap": "", "tricep dip": "Bench_Dips", "renegade row": "Alternating_Renegade_Row", "wall sit": "", "hip thrust": "Barbell_Hip_Thrust", "russian twist": "Russian_Twist", "diamond push-up": "Push-Ups_-_Close_Triceps_Position", "lateral raise": "Side_Lateral_Raise", "bicep curl": "Dumbbell_Bicep_Curl", "hanging leg raise": "Hanging_Leg_Raise", "burpee": "", "navy seal burpee": "", "hampelmann": "", "jump squat": "Freehand_Jump_Squat", "squat": "Bodyweight_Squat", "inchworm": "Inchworm", "bear crawl": "", "tuck jump": "Knee_Tuck_Jump", "skater": "Lateral_Bound", "high knees": "", "kettlebell swing": "One-Arm_Kettlebell_Swings", "goblet squat (kettlebell)": "Goblet_Squat", "einarmiges kettlebell-rudern": "One-Arm_Kettlebell_Row", "kettlebell clean & press": "One-Arm_Kettlebell_Clean_and_Jerk", "kettlebell overhead press": "Alternating_Kettlebell_Press", "kettlebell goblet ausfallschritt": "Dumbbell_Lunges", "kettlebell deadlift": "Stiff-Legged_Dumbbell_Deadlift", "kettlebell halo": "Kettlebell_Halo", "türkischer half get-up": "Kettlebell_Turkish_Get-Up_Lunge_style", "kettlebell russian twist": "Russian_Twist", "kettlebell pullover": "Straight-Arm_Dumbbell_Pullover", "kettlebell curl": "Dumbbell_Bicep_Curl", "kettlebell crush press": "Close-Grip_Dumbbell_Press", "kettlebell horn push-up": "Close-Grip_Push-Up_off_of_a_Dumbbell", "kettlebell reverse lunge": "Dumbbell_Rear_Lunge", "toes-to-bar / knee raise": "Hanging_Leg_Raise", "hängendes beinheben": "Hanging_Leg_Raise", "kettlebell clean": "One-Arm_Kettlebell_Clean", "kettlebell snatch": "One-Arm_Kettlebell_Snatch", "kettlebell high pull": "Kettlebell_Sumo_High_Pull", "kettlebell windmill": "Kettlebell_Windmill", "einbeiniges kb-kreuzheben": "Kettlebell_One-Legged_Deadlift", "kettlebell figure-8": "Kettlebell_Figure_8", "kettlebell around the world": "", "kettlebell thruster": "Kettlebell_Thruster", "bottoms-up press": "", "einarmiger kettlebell swing": "One-Arm_Kettlebell_Swings", "hand-zu-hand swing": "One-Arm_Kettlebell_Swings", "kettlebell gorilla row": "Alternating_Kettlebell_Row", "double kettlebell clean": "Two-Arm_Kettlebell_Clean", "double kettlebell front squat": "Front_Squats_With_Two_Kettlebells", "double kettlebell press": "Two-Arm_Kettlebell_Military_Press", "beinpresse": "Leg_Press", "beinstrecker": "Leg_Extensions", "beinbeuger": "Lying_Leg_Curls", "wadenheben (maschine)": "Standing_Calf_Raises", "abduktionsmaschine": "Thigh_Abductor", "adduktionsmaschine": "Thigh_Adductor", "gluteus kick": "One-Legged_Cable_Kickback", "hüftstrecker (hip thrust maschine)": "Barbell_Hip_Thrust", "kniebeuge (maschine/multipresse)": "Smith_Machine_Squat", "kreuzhebemaschine": "Leverage_Deadlift", "reverse hyper extensions": "Reverse_Hyperextension", "rückenstrecker 45°": "Hyperextensions_Back_Extensions", "bauchmaschine": "Ab_Crunch_Machine", "klappsitz bauchmaschine": "Ab_Crunch_Machine", "bauchmuskelbank": "Decline_Crunch", "beinhebestation (captain's chair)": "Knee_Hip_Raise_On_Parallel_Bars", "kabelzug wood chop": "Standing_Cable_Wood_Chop", "rumpfrotationsmaschine": "", "roman chair": "Hyperextensions_Back_Extensions", "latzug": "Wide-Grip_Lat_Pulldown", "rückenzugmaschine": "Leverage_High_Row", "rudern (maschine)": "Leverage_Iso_Row", "t-bar rudern": "T-Bar_Row_with_Handle", "überzugmaschine": "", "rückenstreckermaschine": "", "brustpresse": "Leverage_Chest_Press", "schrägbankdrücken (maschine)": "Leverage_Incline_Chest_Press", "negativbankdrücken": "Decline_Barbell_Bench_Press", "schrägbankdrücken (langhantel)": "Barbell_Incline_Bench_Press_-_Medium_Grip", "butterfly": "Butterfly", "kabelzug fliegende": "Cable_Crossover", "kabelzug chest press": "Cable_Chest_Press", "dips (barren)": "Dips_-_Triceps_Version", "bankdrücken (langhantel)": "Barbell_Bench_Press_-_Medium_Grip", "kurzhantel bankdrücken": "Dumbbell_Bench_Press", "schulterpresse (maschine)": "Machine_Shoulder_Military_Press", "seitheben": "Side_Lateral_Raise", "reverse butterfly": "Reverse_Machine_Flyes", "frontheben": "Front_Dumbbell_Raise", "nackendrücken (langhantel)": "Standing_Barbell_Press_Behind_Neck", "shrugs": "Dumbbell_Shrug", "bizeps curl (maschine)": "Machine_Bicep_Curl", "sz-curl": "EZ-Bar_Curl", "kurzhantel curl": "Dumbbell_Bicep_Curl", "trizepsdrücken (kabel)": "Triceps_Pushdown", "trizepsmaschine": "Machine_Triceps_Extension", "french press (sz)": "EZ-Bar_Skullcrusher", "langhantel kniebeuge": "Barbell_Squat", "kreuzheben (langhantel)": "Barbell_Deadlift", "rumänisches kreuzheben": "Romanian_Deadlift", "langhantelrudern": "Bent_Over_Barbell_Row", "ausfallschritte (kurzhantel)": "Dumbbell_Lunges", "goblet squat": "Goblet_Squat", "nacken-seitneige": "Side_Neck_Stretch", "brustdehnung an der wand": "", "schulterdehnung über kreuz": "Shoulder_Stretch", "trizepsdehnung über kopf": "Triceps_Stretch", "lat-dehnung seitlich": "Standing_Lateral_Stretch", "katze-kuh": "Cat_Stretch", "kindeshaltung": "Childs_Pose", "kobra / sphinx": "", "wirbelsäulendrehung liegend": "Knee_Across_The_Body", "hüftbeuger-dehnung (ausfallschritt)": "Kneeling_Hip_Flexor", "taubenhaltung (gesäß)": "", "gesäßdehnung im sitzen (figure 4)": "", "it-band-dehnung im stehen": "", "hamstring-dehnung im sitzen": "Seated_Floor_Hamstring_Stretch", "quadrizeps-dehnung im stehen": "", "adduktoren-dehnung (schmetterling)": "Groin_and_Back_Stretch", "wadendehnung an der wand": "Calf_Stretch_Hands_Against_Wall", "herabschauender hund": "", "tiefe hocke (malasana)": "", "knie zur brust (liegend)": "One_Knee_To_Chest", "beckenkippen (liegend)": "Pelvic_Tilt_Into_Bridge", "armkreisen": "Arm_Circles", "rumpfrotation im stehen": "Middle_Back_Stretch", "beinpendel": "Front_Leg_Raises", "hüftkreisen": "Standing_Hip_Circles", "wadendehnung im sitzen (handtuch)": "Seated_Calf_Stretch", "liegende hamstring-dehnung": "Leg-Up_Hamstring_Stretch", "unterarm-dehnung": "Kneeling_Forearm_Stretch", "bizeps-dehnung im stehen": "Standing_Biceps_Stretch", "seitliche rumpfdehnung": "Standing_Lateral_Stretch", "bauchdehnung im ausfallschritt": "", "abduktoren-dehnung (seitenlage)": "", "gesäßdehnung im liegen": "Ankle_On_The_Knee", "schienbein-dehnung": "", "fuß- & zehendehnung": "", "frozen-shoulder-mobilisation": "", "90/90 hüftrotation": "", "couch stretch": "Standing_Elevated_Quad_Stretch", "halber spagat (half split)": "", "frosch-dehnung": "", "thread the needle": "", "bws-rotation im vierfüßler": "", "world’s greatest stretch": "Worlds_Greatest_Stretch"};
+const EXIMG_KEY={"squat": "Bodyweight_Squat", "goblet": "Goblet_Squat", "thruster": "Kettlebell_Thruster", "lunge": "Bodyweight_Walking_Lunge", "swing": "One-Arm_Kettlebell_Swings", "deadlift": "Romanian_Deadlift", "sldl": "Kettlebell_One-Legged_Deadlift", "bridge": "Butt_Lift_Bridge", "pushup": "Pushups", "plank": "Plank", "climber": "Mountain_Climbers", "row": "One-Arm_Kettlebell_Row", "row2": "Bent_Over_Barbell_Row", "invrow": "Inverted_Row", "pullup": "Pullups", "hangraise": "Hanging_Leg_Raise", "press": "Alternating_Kettlebell_Press", "press2": "Dumbbell_Shoulder_Press", "lateral": "Side_Lateral_Raise", "frontraise": "Front_Dumbbell_Raise", "curl": "Dumbbell_Bicep_Curl", "dip": "Bench_Dips", "bench": "Barbell_Bench_Press_-_Medium_Grip", "twist": "Russian_Twist", "deadbug": "Dead_Bug", "kickback": "Glute_Kickback", "superman": "Superman", "clean": "One-Arm_Kettlebell_Clean", "snatch": "One-Arm_Kettlebell_Snatch", "highpull": "Kettlebell_Sumo_High_Pull", "s_neck": "Side_Neck_Stretch", "s_crossarm": "Shoulder_Stretch", "s_triceps": "Triceps_Stretch", "s_side": "Standing_Lateral_Stretch", "s_bicepsbehind": "Standing_Biceps_Stretch", "s_catcow": "Cat_Stretch", "s_child": "Childs_Pose", "s_supinetwist": "Knee_Across_The_Body", "s_kneehug": "One_Knee_To_Chest", "s_pelvictilt": "Pelvic_Tilt_Into_Bridge", "s_hipflexor": "Kneeling_Hip_Flexor", "s_couch": "Standing_Elevated_Quad_Stretch", "s_hamseat": "Seated_Floor_Hamstring_Stretch", "s_hamsupine": "Leg-Up_Hamstring_Stretch", "s_butterfly": "Groin_and_Back_Stretch", "s_calfwall": "Calf_Stretch_Hands_Against_Wall", "s_wgs": "Worlds_Greatest_Stretch", "s_armcircle": "Arm_Circles", "s_trunkrot": "Middle_Back_Stretch", "s_legswing": "Front_Leg_Raises", "s_hipcircle": "Standing_Hip_Circles", "s_glutelying": "Ankle_On_The_Knee", "s_calfseat": "Seated_Calf_Stretch"};
 const FG_MAP=[
  [/swing/i,'swing'],[/snatch/i,'snatch'],[/high ?pull/i,'highpull'],[/thruster/i,'thruster'],
  [/clean.*press|press.*clean/i,'press'],[/\bclean\b/i,'clean'],
@@ -4435,150 +4100,6 @@ const FG_MAP=[
  [/russian twist/i,'twist'],[/dead ?bug/i,'deadbug'],[/bird ?dog/i,'birddog'],[/kick.?back/i,'kickback'],[/superman/i,'superman'],[/hollow/i,'hollow'],
  [/hampelmann|jumping jack/i,'jack'],[/high knees|kniehebelauf/i,'highknees'],
 ];
-
-// Dehnungen: hold = langsam hinein, halten, leicht lösen. side:'R' = nur rechte Seite gedehnt.
-Object.assign(FG_PAT,{
- s_neck:{label:'Nacken-Seitneige',hold:1,side:'R',cam:{yaw:82,pitch:4},
-  A:{tor:[90,0],ua:[-90,6],fa:[-90,6],th:[-90,4],sh:[-90,3]},
-  B:{tor:[90,-3],hd:[0,-40],uaR:[-92,4],faR:[-92,4],uaL:[-90,6],faL:[-90,6],th:[-90,4],sh:[-90,3]},
-  cue:['Aufrecht, Schultern locker','Kopf zur Seite, Schulter tief'],muscles:{st:['neck'],st2:['upper_back']}},
- s_crossarm:{label:'Schulterdehnung über Kreuz',hold:1,side:'R',cam:{yaw:55,pitch:6},
-  A:{tor:[90,0],uaR:[-40,-30],faR:[-20,-40],uaL:[-60,10],faL:[10,-40],th:[-90,4],sh:[-90,3]},
-  B:{tor:[90,0],uaR:[-4,-72],faR:[-4,-80],uaL:[-40,20],faL:[30,-70],th:[-90,4],sh:[-90,3]},
-  cue:['Arm vor die Brust','Mit der anderen Hand heranziehen'],muscles:{st:['shoulders'],st2:['upper_back']}},
- s_triceps:{label:'Trizepsdehnung über Kopf',hold:1,side:'R',cam:{yaw:35,pitch:6},
-  A:{tor:[90,0],uaR:[80,4],faR:[60,-10],uaL:[-90,8],faL:[-90,8],th:[-90,4],sh:[-90,3]},
-  B:{tor:[90,0],uaR:[100,6],faR:[-110,-12],uaL:[60,-30],faL:[100,-55],th:[-90,4],sh:[-90,3]},
-  cue:['Arm nach oben','Hand in den Nacken, Ellenbogen zurück'],muscles:{st:['triceps'],st2:['lats']}},
- s_side:{label:'Seitliche Dehnung',hold:1,side:'R',cam:{yaw:84,pitch:4},
-  A:{tor:[90,0],uaR:[90,8],faR:[90,4],uaL:[-110,30],faL:[-30,-40],th:[-90,5],sh:[-90,4]},
-  B:{tor:[90,-22],uaR:[90,-25],faR:[90,-40],uaL:[-110,30],faL:[-30,-40],th:[-90,5],sh:[-90,4]},
-  cue:['Arm über den Kopf','Zur Seite lang machen'],muscles:{st:['lats','obliques'],st2:[]}},
- s_itband:{label:'IT-Band-Dehnung',hold:1,side:'R',cam:{yaw:84,pitch:4},
-  A:{tor:[90,0],uaR:[90,8],faR:[90,4],uaL:[-110,30],faL:[-30,-40],thR:[-90,-6],shR:[-90,-6],thL:[-90,8],shL:[-90,6]},
-  B:{tor:[90,-20],uaR:[90,-25],faR:[90,-40],uaL:[-110,30],faL:[-30,-40],thR:[-90,-10],shR:[-90,-8],thL:[-90,4],shL:[-90,2]},
-  cue:['Beine kreuzen','Hüfte zur Seite schieben'],muscles:{st:['glutes'],st2:['obliques']}},
- s_bicepsbehind:{label:'Bizeps-Dehnung',hold:1,cam:{yaw:-30,pitch:6},
-  A:{tor:[90,0],ua:[-100,4],fa:[-110,-6],th:[-90,4],sh:[-90,3]},
-  B:{tor:[90,0],ua:[-126,4],fa:[-130,-6],th:[-90,4],sh:[-90,3]},
-  cue:['Hände hinter dem Rücken falten','Arme strecken, Brust öffnen'],muscles:{st:['biceps','chest'],st2:['shoulders']}},
- s_chestwall:{label:'Brustdehnung an der Wand',equip:'wallSide',hold:1,side:'L',cam:{yaw:40,pitch:6},
-  A:{tor:[90,0],uaL:[180,60],faL:[90,10],uaR:[-90,6],faR:[-90,6],th:[-90,4],sh:[-90,3]},
-  B:{tor:[90,0],tw:25,uaL:[180,70],faL:[90,15],uaR:[-90,6],faR:[-90,6],th:[-90,4],sh:[-90,3]},
-  cue:['Unterarm an die Wand','Oberkörper wegdrehen'],muscles:{st:['chest'],st2:['shoulders']}},
- s_catcow:{label:'Katze-Kuh',cam:{yaw:12,pitch:8},anchor:{pt:'kneeL',y:6},T:4200,
-  A:{tor:[0,0],bend:-22,hd:[-24,0],ua:[-90,6],fa:[-90,6],th:[-90,5],sh:[180,4],ft:[175,0]},
-  B:{tor:[8,0],bend:34,hd:[34,0],ua:[-90,6],fa:[-90,6],th:[-90,5],sh:[180,4],ft:[175,0]},
-  cue:['Kuh: Bauch sinkt, Blick nach vorn','Katze: Rücken rund machen'],muscles:{st:['lower_back','upper_back'],st2:['core']}},
- s_child:{label:'Kindeshaltung',hold:1,cam:{yaw:20,pitch:10},anchor:{pt:'kneeL',y:6},
-  A:{tor:[40,0],ua:[-30,8],fa:[-10,6],th:[-30,6],sh:[180,4],ft:[175,0]},
-  B:{tor:[-10,0],bend:10,hd:[10,0],ua:[-4,10],fa:[-4,8],th:[-30,6],sh:[180,4],ft:[175,0]},
-  cue:['Auf die Fersen setzen','Oberkörper ablegen, Arme lang'],muscles:{st:['lower_back','lats'],st2:['upper_back']}},
- s_cobra:{label:'Kobra / Sphinx',hold:1,cam:{yaw:28,pitch:10},anchor:{pt:'pel',y:9},
-  A:{tor:[2,0],ua:[-100,12],fa:[2,6],th:[-178,4],sh:[-178,3],ft:[-100,0]},
-  B:{tor:[2,0],bend:-42,hd:[-10,0],ua:[-104,12],fa:[-2,6],th:[-178,4],sh:[-178,3],ft:[-100,0]},
-  cue:['Bauchlage, Unterarme vorn','Brust heben, Becken bleibt unten'],muscles:{st:['core'],st2:['chest','hip_flexors']}},
- s_supinetwist:{label:'Drehung im Liegen',hold:1,cam:{yaw:75,pitch:38},anchor:{pt:'pel',y:9},
-  A:{tor:[180,0],ua:[0,88],fa:[0,88],thR:[80,0],shR:[0,0],thL:[80,0],shL:[0,0],ft:[0,0]},
-  B:{tor:[180,0],ua:[0,88],fa:[0,88],thR:[60,-62],shR:[-10,-60],thL:[40,62],shL:[-10,60],ft:[0,0],hd:[0,25]},
-  cue:['Rückenlage, Knie angewinkelt','Knie zur Seite sinken lassen'],muscles:{st:['lower_back','obliques'],st2:['glutes']}},
- s_kneehug:{label:'Knie zur Brust',cam:{yaw:30,pitch:14},anchor:{pt:'pel',y:9},T:3400,
-  A:{tor:[180,0],ua:[-178,10],fa:[-178,8],th:[2,4],sh:[0,3],ft:[60,0]},
-  B:{tor:[180,0],uaR:[60,10],faR:[10,-10],uaL:[60,-10],faL:[10,20],thR:[125,4],shR:[10,3],thL:[2,4],shL:[0,3],ft:[60,0]},
-  cue:['Rückenlage, Beine lang','Knie zur Brust ziehen'],muscles:{st:['glutes','lower_back'],st2:[]}},
- s_pelvictilt:{label:'Beckenkippen',cam:{yaw:25,pitch:12},anchor:{pt:'ank',y:3.5},level:'sc',levelY:9,T:3200,
-  A:{tor:[180,0],bend:-6,ua:[-178,10],fa:[-180,8],th:[45,8],sh:[-68,6],ft:[0,6]},
-  B:{tor:[188,0],bend:8,ua:[-178,10],fa:[-180,8],th:[38,8],sh:[-70,6],ft:[0,6]},
-  cue:['Rückenlage, Füße aufgestellt','Lendenwirbel zum Boden drücken'],muscles:{st:['lower_back'],st2:['core']}},
- s_hipflexor:{label:'Hüftbeuger-Dehnung',hold:1,side:'L',cam:{yaw:30,pitch:8},anchor:{pt:'kneeL',y:6},
-  A:{tor:[90,0],ua:[-90,8],fa:[-60,20],thR:[-10,4],shR:[-90,3],thL:[-100,4],shL:[180,3],ftL:[175,0]},
-  B:{tor:[94,0],ua:[-90,8],fa:[-60,20],thR:[-28,4],shR:[-82,3],thL:[-128,4],shL:[180,3],ftL:[175,0]},
-  cue:['Kniestand, ein Bein vorn','Becken nach vorn schieben'],muscles:{st:['hip_flexors','quads'],st2:[]}},
- s_abdlunge:{label:'Bauchdehnung im Ausfallschritt',hold:1,cam:{yaw:30,pitch:8},anchor:{pt:'kneeL',y:6},
-  A:{tor:[90,0],ua:[-90,8],fa:[-60,20],thR:[-10,4],shR:[-90,3],thL:[-100,4],shL:[180,3],ftL:[175,0]},
-  B:{tor:[96,0],bend:-14,hd:[-10,0],ua:[100,10],fa:[100,8],thR:[-26,4],shR:[-84,3],thL:[-124,4],shL:[180,3],ftL:[175,0]},
-  cue:['Kniestand, ein Bein vorn','Arme hoch, Brust öffnen'],muscles:{st:['core','hip_flexors'],st2:[]}},
- s_couch:{label:'Couch Stretch',equip:'wall',hold:1,side:'L',cam:{yaw:30,pitch:8},anchor:{pt:'kneeL',y:6},
-  A:{tor:[55,0],ua:[-90,8],fa:[-90,8],thR:[-2,4],shR:[-90,3],thL:[-115,4],shL:[100,3],ftL:[180,0]},
-  B:{tor:[88,0],ua:[-90,8],fa:[-60,20],thR:[-16,4],shR:[-86,3],thL:[-118,4],shL:[100,3],ftL:[180,0]},
-  cue:['Hinterer Fuß an die Wand','Oberkörper aufrichten'],muscles:{st:['quads','hip_flexors'],st2:[]}},
- s_pigeon:{label:'Taubenhaltung',hold:1,side:'R',cam:{yaw:-40,pitch:14},anchor:{pt:'pel',y:15},
-  A:{tor:[85,0],ua:[-85,14],fa:[-85,10],thR:[-12,22],shR:[-6,-78],thL:[-172,6],shL:[-178,4],ftR:[-90,0],ftL:[-100,0]},
-  B:{tor:[22,0],ua:[-30,12],fa:[-4,10],thR:[-12,22],shR:[-6,-78],thL:[-172,6],shL:[-178,4],ftR:[-90,0],ftL:[-100,0]},
-  cue:['Vorderes Bein angewinkelt','Oberkörper über das Bein senken'],muscles:{st:['glutes'],st2:['hip_flexors']}},
- s_fig4:{label:'Gesäßdehnung (Figure 4)',equip:'chair',hold:1,side:'R',cam:{yaw:45,pitch:8},anchor:{pt:'pel',y:48},
-  A:{tor:[90,0],ua:[-80,12],fa:[-40,-10],thR:[6,40],shR:[-8,-78],thL:[0,4],shL:[-90,3],ftR:[0,-10]},
-  B:{tor:[55,0],ua:[-80,12],fa:[-40,-10],thR:[6,40],shR:[-8,-78],thL:[0,4],shL:[-90,3],ftR:[0,-10]},
-  cue:['Knöchel aufs Knie legen','Rücken gerade nach vorn neigen'],muscles:{st:['glutes'],st2:[]}},
- s_hamseat:{label:'Hamstring-Dehnung im Sitzen',hold:1,side:'R',cam:{yaw:32,pitch:12},anchor:{pt:'pel',y:9},
-  A:{tor:[100,0],ua:[-60,10],fa:[-40,8],thR:[0,2],shR:[0,2],ftR:[90,0],thL:[30,55],shL:[-150,-60],ftL:[0,-30]},
-  B:{tor:[40,0],bend:6,ua:[-15,6],fa:[-10,4],thR:[0,2],shR:[0,2],ftR:[90,0],thL:[30,55],shL:[-150,-60],ftL:[0,-30]},
-  cue:['Ein Bein lang, Rücken gerade','Aus der Hüfte nach vorn'],muscles:{st:['hams','calves'],st2:[]}},
- s_hamsupine:{label:'Hamstring-Dehnung liegend',hold:1,side:'R',cam:{yaw:30,pitch:12},anchor:{pt:'pel',y:9},
-  A:{tor:[180,0],ua:[-178,10],fa:[-178,8],thR:[50,3],shR:[50,3],ftR:[140,0],thL:[2,4],shL:[0,3],ftL:[60,0]},
-  B:{tor:[180,0],ua:[70,6],fa:[85,4],thR:[95,3],shR:[95,3],ftR:[180,0],thL:[2,4],shL:[0,3],ftL:[60,0]},
-  cue:['Rückenlage','Gestrecktes Bein heranziehen'],muscles:{st:['hams'],st2:['calves']}},
- s_quad:{label:'Quadrizeps-Dehnung',hold:1,side:'R',cam:{yaw:15,pitch:6},anchor:{pt:'ankL',y:3.5},
-  A:{tor:[90,0],uaR:[-95,8],faR:[-95,8],uaL:[-60,40],faL:[-50,40],thR:[-96,4],shR:[-120,3],thL:[-90,3],shL:[-90,2]},
-  B:{tor:[90,0],uaR:[-108,8],faR:[-120,4],uaL:[-60,40],faL:[-50,40],thR:[-92,4],shR:[95,3],ftR:[150,0],thL:[-90,3],shL:[-90,2]},
-  cue:['Auf einem Bein stehen','Fuß zum Gesäß, Knie zeigt nach unten'],muscles:{st:['quads','hip_flexors'],st2:[]}},
- s_butterfly:{label:'Schmetterling',hold:1,cam:{yaw:72,pitch:22},anchor:{pt:'pel',y:9},
-  A:{tor:[100,0],ua:[-70,6],fa:[-40,-10],th:[20,40],sh:[-160,-62],ft:[0,-80]},
-  B:{tor:[78,0],ua:[-70,6],fa:[-40,-10],th:[8,62],sh:[-176,-74],ft:[0,-80]},
-  cue:['Fußsohlen zusammen','Knie sinken lassen'],muscles:{st:['inner_thighs'],st2:[]}},
- s_calfwall:{label:'Wadendehnung an der Wand',equip:'wallF',hold:1,side:'R',cam:{yaw:25,pitch:6},anchor:{pt:'ankL',y:3.5},
-  A:{tor:[84,0],ua:[10,8],fa:[30,4],thL:[-80,3],shL:[-95,3],thR:[-105,4],shR:[-105,3]},
-  B:{tor:[74,0],ua:[6,8],fa:[20,4],thL:[-68,3],shL:[-100,3],thR:[-118,4],shR:[-118,3],ftR:[2,0]},
-  cue:['Hände an die Wand','Hinteres Bein lang, Ferse unten'],muscles:{st:['calves'],st2:[]}},
- s_downdog:{label:'Herabschauender Hund',hold:1,cam:{yaw:25,pitch:10},anchor:{pt:'hand',y:3},level:'heel',levelY:6,
-  A:{tor:[-40,0],ua:[-140,8],fa:[-140,6],th:[-120,3],sh:[-120,2],ft:[-30,0]},
-  B:{tor:[-52,0],ua:[-128,8],fa:[-128,6],th:[-124,3],sh:[-124,2],ft:[-20,0]},
-  cue:['Hüfte hoch','Fersen Richtung Boden, Rücken lang'],muscles:{st:['hams','calves'],st2:['lats']}},
- s_malasana:{label:'Tiefe Hocke',hold:1,cam:{yaw:55,pitch:10},
-  A:{tor:[85,0],ua:[-70,10],fa:[40,-30],th:[-40,28],sh:[-105,8],ft:[0,25]},
-  B:{tor:[78,0],ua:[-60,14],fa:[60,-55],th:[8,32],sh:[-112,10],ft:[0,25]},
-  cue:['Füße breit, Zehen nach außen','Tief sinken, Ellenbogen an die Knie'],muscles:{st:['inner_thighs','glutes'],st2:['calves']}},
- s_halfsplit:{label:'Halber Spagat',hold:1,side:'R',cam:{yaw:30,pitch:8},anchor:{pt:'kneeL',y:6},
-  A:{tor:[90,0],ua:[-90,10],fa:[-90,8],thR:[-38,4],shR:[-38,3],ftR:[60,0],thL:[-90,4],shL:[180,3],ftL:[175,0]},
-  B:{tor:[38,0],ua:[-90,14],fa:[-90,12],thR:[-36,4],shR:[-36,3],ftR:[60,0],thL:[-98,4],shL:[180,3],ftL:[175,0]},
-  cue:['Vorderes Bein gestreckt','Mit geradem Rücken nach vorn'],muscles:{st:['hams'],st2:['calves']}},
- s_thread:{label:'Thread the Needle',hold:1,side:'R',cam:{yaw:40,pitch:14},anchor:{pt:'knee',y:6},
-  A:{tor:[2,0],ua:[-90,6],fa:[-90,6],th:[-90,5],sh:[180,4],ft:[175,0]},
-  B:{tor:[-6,0],tw:42,uaR:[-120,-62],faR:[-150,-80],uaL:[-92,8],faL:[-70,8],th:[-84,5],sh:[180,4],ft:[175,0],hd:[0,30]},
-  cue:['Vierfüßlerstand','Arm durchfädeln, Schulter ablegen'],muscles:{st:['upper_back','shoulders'],st2:[]}},
- s_tspine:{label:'BWS-Rotation',cam:{yaw:40,pitch:14},anchor:{pt:'knee',y:6},T:3600,side:'R',
-  A:{tor:[2,0],tw:20,armTw:1,uaR:[-150,-30],faR:[10,-70],uaL:[-90,6],faL:[-90,6],th:[-90,5],sh:[180,4],ft:[175,0]},
-  B:{tor:[2,0],tw:-55,armTw:1,uaR:[-150,-30],faR:[10,-70],uaL:[-90,6],faL:[-90,6],th:[-90,5],sh:[180,4],ft:[175,0],hd:[0,-25]},
-  cue:['Hand an den Hinterkopf','Ellenbogen zur Decke aufdrehen'],muscles:{st:['upper_back','obliques'],st2:[]}},
- s_wgs:{label:'World’s Greatest Stretch',cam:{yaw:55,pitch:12},anchor:{pt:'ankR',y:3.5},T:3800,
-  A:{tor:[28,0],uaR:[-100,-10],faR:[-95,-5],uaL:[-95,0],faL:[-92,0],thR:[-10,4],shR:[-90,3],thL:[-150,4],shL:[-172,3],ftL:[-100,0]},
-  B:{tor:[40,0],tw:-60,armTw:1,uaR:[-95,-90],faR:[-95,-92],uaL:[-90,-60],faL:[-90,-60],thR:[-10,4],shR:[-90,3],thL:[-150,4],shL:[-172,3],ftL:[-100,0],hd:[0,-30]},
-  cue:['Tiefer Ausfallschritt, Hände innen','Arm zur Decke aufdrehen'],muscles:{st:['hip_flexors','upper_back'],st2:['hams']}},
- s_armcircle:{label:'Armkreisen',cam:{yaw:25,pitch:6},T:2400,
-  A:{tor:[90,0],ua:[-90,8],fa:[-90,8],th:[-90,4],sh:[-90,3]},
-  B:{tor:[90,0],ua:[90,8],fa:[90,8],th:[-90,4],sh:[-90,3]},
-  cue:['Arme gestreckt','Große Kreise'],muscles:{st:['shoulders'],st2:['chest']}},
- s_trunkrot:{label:'Rumpfrotation',cam:{yaw:70,pitch:6},T:2400,
-  A:{tor:[90,0],tw:-45,armTw:1,ua:[-60,40],fa:[-40,40],th:[-90,6],sh:[-92,5]},
-  B:{tor:[90,0],tw:45,armTw:1,ua:[-60,40],fa:[-40,40],th:[-90,6],sh:[-92,5]},
-  cue:['Becken ruhig','Oberkörper locker drehen'],muscles:{st:['obliques'],st2:['upper_back']}},
- s_legswing:{label:'Beinpendel',cam:{yaw:15,pitch:6},anchor:{pt:'ankL',y:3.5},T:1800,side:'R',
-  A:{tor:[90,0],uaR:[-60,40],faR:[-50,40],uaL:[-90,6],faL:[-90,6],thR:[-40,4],shR:[-48,3],thL:[-90,3],shL:[-90,2]},
-  B:{tor:[90,0],uaR:[-60,40],faR:[-50,40],uaL:[-90,6],faL:[-90,6],thR:[-125,4],shR:[-135,3],thL:[-90,3],shL:[-90,2]},
-  cue:['Bein nach vorn pendeln','Und nach hinten'],muscles:{st:['hams','hip_flexors'],st2:[]}},
- s_hipcircle:{label:'Hüftkreisen',cam:{yaw:80,pitch:6},T:2400,
-  A:{tor:[90,12],uaR:[-120,30],faR:[-30,-60],uaL:[-120,30],faL:[-30,-60],thR:[-90,8],shR:[-90,6],thL:[-90,5],shL:[-90,4]},
-  B:{tor:[90,-12],uaR:[-120,30],faR:[-30,-60],uaL:[-120,30],faL:[-30,-60],thR:[-90,5],shR:[-90,4],thL:[-90,8],shL:[-90,6]},
-  cue:['Hände in die Hüfte','Becken kreisen'],muscles:{st:['hip_flexors','lower_back'],st2:[]}},
- s_glutelying:{label:'Gesäßdehnung im Liegen',hold:1,side:'R',cam:{yaw:70,pitch:30},anchor:{pt:'pel',y:9},
-  A:{tor:[180,0],ua:[0,80],fa:[0,80],thR:[60,0],shR:[-60,0],thL:[2,4],shL:[0,3],ft:[60,0]},
-  B:{tor:[180,0],uaR:[0,80],faR:[0,80],uaL:[60,-10],faL:[30,30],thR:[80,-40],shR:[-20,-60],thL:[2,4],shL:[0,3],ft:[60,0]},
-  cue:['Rückenlage, ein Bein angewinkelt','Knie zur Gegenseite ziehen'],muscles:{st:['glutes'],st2:['lower_back']}},
- s_calfseat:{label:'Wadendehnung im Sitzen',hold:1,side:'R',cam:{yaw:32,pitch:12},anchor:{pt:'pel',y:9},
-  A:{tor:[100,0],ua:[-20,6],fa:[-10,4],thR:[0,2],shR:[0,2],ftR:[90,0],thL:[30,55],shL:[-150,-60],ftL:[0,-30]},
-  B:{tor:[92,0],ua:[-12,6],fa:[-30,4],thR:[0,2],shR:[0,2],ftR:[115,0],thL:[30,55],shL:[-150,-60],ftL:[0,-30]},
-  cue:['Bein lang, Handtuch um den Fuß','Fußspitze heranziehen'],muscles:{st:['calves'],st2:['hams']}},
-});
 const FG_SMAP=[
  [/nacken/i,'s_neck'],[/über kreuz/i,'s_crossarm'],[/trizeps.*dehn/i,'s_triceps'],[/bizeps.*dehn/i,'s_bicepsbehind'],[/brust.*wand|brustdehn/i,'s_chestwall'],
  [/lat-dehnung|seitliche rumpf|seitneige/i,'s_side'],[/it-band/i,'s_itband'],[/katze|cat.?cow/i,'s_catcow'],[/kindeshaltung|child/i,'s_child'],[/kobra|sphinx/i,'s_cobra'],
@@ -4589,56 +4110,56 @@ const FG_SMAP=[
  [/halber spagat|half split/i,'s_halfsplit'],[/thread the needle/i,'s_thread'],[/bws-rotation|brustwirbel.*rotation/i,'s_tspine'],
  [/world.?s greatest/i,'s_wgs'],[/armkreisen/i,'s_armcircle'],[/rumpfrotation im stehen/i,'s_trunkrot'],[/beinpendel|leg swing/i,'s_legswing'],[/hüftkreisen/i,'s_hipcircle'],
 ];
-
-// Übung → Bewegungsmuster (null = keine Figur statt einer falschen)
-const FG_NORM={hamstrings:'hams',abs:'core',back:['lats','upper_back'],legs:['quads','glutes'],arms:['biceps','triceps'],rear_shoulders:'shoulders',hip_fxor:'hip_flexors'};
-const _fgCache={};
-function figPatternFor(ex){
-  if(!ex)return null;
-  const n=String(ex.name||'');
-  if(ex.stretch||ex.type==='stretch'){let k=null;for(const [re,kk] of FG_SMAP)if(re.test(n)){k=kk;break;}
-    if(!k&&ex.move&&/^s_/.test(ex.move)&&FG_PAT[ex.move])k=ex.move;return k?Object.assign(FG_PAT[k],{key:k,_ck:k}):null;}
+const EXIMG_RULE='en: englischer Standardname der Übung, so wie er in englischen Übungsdatenbanken heißt (z.B. "Inverted Row", "Romanian Deadlift", "Kneeling Hip Flexor Stretch").';
+function _exImgUrl(id,f){return 'https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@main/exercises/'+encodeURI(id)+'/'+f+'.jpg';}
+function _exImgAlt(id,f){return 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/'+encodeURI(id)+'/'+f+'.jpg';}
+function _exNorm(n){return String(n||'').toLowerCase().replace(/\s+/g,' ').trim();}
+function _exImgOverrides(){try{return JSON.parse(localStorage.getItem('coach_img_override')||'{}')||{};}catch(e){return {};}}
+function setExImgOverride(name,id){const o=_exImgOverrides();o[_exNorm(name)]=id||'-';try{localStorage.setItem('coach_img_override',JSON.stringify(o));}catch(e){}}
+const _EXI_SYN={'pushup':'push up','pushups':'push up','pullup':'pull up','pullups':'pull up','situp':'sit up','chinup':'chin up','db':'dumbbell','kb':'kettlebell','kettlebells':'kettlebell','dumbbells':'dumbbell','lunges':'lunge','squats':'squat','swings':'swing','dips':'dip','raises':'raise','rows':'row','curls':'curl','presses':'press','stretches':'stretch','flyes':'fly','flye':'fly','flys':'fly','crunches':'crunch','circles':'circle','extensions':'extension','deadlifts':'deadlift','bodyweight':'','body':'','weight':'','standing':'','the':'','a':'','with':'','on':'','of':'','to':''};
+function _exiTok(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').split(' ').flatMap(w=>{const v=_EXI_SYN[w];return v===undefined?[w]:v?v.split(' '):[];}).filter(Boolean);}
+let _exiIndex=null;
+function _exiIdx(){if(!_exiIndex)_exiIndex=EXIMG_IDS.map(id=>({id,t:new Set(_exiTok(id.replace(/_/g,' ')))}));return _exiIndex;}
+function exImgSearch(q,max=30){const qt=_exiTok(q);if(!qt.length)return [];
+  return _exiIdx().map(o=>{let hit=0;qt.forEach(w=>{if(o.t.has(w))hit++;else if([...o.t].some(x=>x.startsWith(w)&&w.length>=3))hit+=.6;});return {id:o.id,sc:hit/qt.length-(o.t.size-hit)*.04};}).filter(x=>x.sc>0).sort((a,b)=>b.sc-a.sc).slice(0,max).map(x=>x.id);}
+function _exiFuzzy(en){const qt=_exiTok(en);if(!qt.length)return null;let best=null,bs=0;
+  _exiIdx().forEach(o=>{const inter=qt.filter(w=>o.t.has(w)).length;if(!inter)return;const sc=inter/new Set([...qt,...o.t]).size;if(sc>bs){bs=sc;best=o.id;}});
+  return bs>=.6?best:null;}
+function _exKey(ex){const n=String(ex.name||'');const list=(ex.stretch||ex.type==='stretch')?[...FG_SMAP,...FG_MAP]:[...FG_MAP,...FG_SMAP];for(const [re,k] of list)if(re.test(n))return k;return null;}
+function exImgId(ex){
+  if(!ex||!ex.name)return null;const nn=_exNorm(ex.name);
+  const ov=_exImgOverrides()[nn];if(ov)return ov==='-'?null:(_EXIMG_SET.has(ov)?ov:null);
+  if(nn in EXIMG_LIB)return EXIMG_LIB[nn]||null;
+  if(ex.img&&_EXIMG_SET.has(ex.img))return ex.img;
+  const viaEn=ex.en?_exiFuzzy(ex.en):null;if(viaEn)return viaEn;
+  if(/^[\x00-\x7f]+$/.test(ex.name)){const f=_exiFuzzy(ex.name);if(f)return f;}
   if(['machines','cables'].includes(ex.equip))return null;
-  if(/maschine|kabel|multipresse|smith/i.test(n))return null;
-  let key=null;for(const [re,k] of FG_MAP)if(re.test(n)){key=k;break;}
-  if(!key)for(const [re,k] of FG_SMAP)if(re.test(n)){return Object.assign(FG_PAT[k],{key:k,_ck:k});}
-  if(!key&&ex.move&&FG_PAT[ex.move]&&!/^s_/.test(ex.move))key=ex.move;
-  if(!key)return null;
-  const base=FG_PAT[key];
-  const ms=[...new Set((ex.muscles||[]).flatMap(m=>[].concat(FG_NORM[m]||m)).filter(m=>FG_MN[m]))];
-  let muscles=base.muscles;
-  if(ms.length){const p=ms.slice(0,2);muscles={p,s:[...new Set([...ms.slice(2),...base.muscles.p,...base.muscles.s])].filter(m=>!p.includes(m)).slice(0,4)};}
-  let equip=base.equip;let one=false;
-  const kbName=/kettlebell|\bkb\b/i.test(n),dbName=/kurzhantel|dumbbell/i.test(n);
-  if((ex.equip==='kettlebell'||kbName)&&equip==='db')equip='kbBoth';
-  if(dbName&&(equip==='kbBoth'))equip='db';
-  if(/einarmig|single.?arm|one.?arm|einhändig/i.test(n)&&['lateral','frontraise','curl','press2'].includes(key)){one=true;equip=equip==='kbBoth'?'kbR':equip==='db'?'dbR':equip;}
-  if(ex.equip==='dumbbells'&&equip==='benchbb')equip='benchdb';
-  if(ex.equip==='barbell'&&(equip==='kb2'||equip==='chest'))equip='bb';
-  const ck=key+'|'+muscles.p.join()+'|'+muscles.s.join()+'|'+(equip||'')+(one?'|1':'');
-  if(!_fgCache[ck]){const o=Object.assign({},base,{muscles,equip,key,_ck:ck});delete o._vb;delete o._vbt;
-    if(one){o.B=Object.assign({},base.B,{uaL:base.A.uaL||base.A.ua,faL:base.A.faL||base.A.fa,uaR:base.B.uaR||base.B.ua,faR:base.B.faR||base.B.fa});delete o.B.ua;delete o.B.fa;
-      o.A=Object.assign({},base.A,{uaR:base.A.uaR||base.A.ua,faR:base.A.faR||base.A.fa,uaL:base.A.uaL||base.A.ua,faL:base.A.faL||base.A.fa});delete o.A.ua;delete o.A.fa;o.side='R';}
-    _fgCache[ck]=o;}
-  return _fgCache[ck];
+  const k=_exKey(ex);return k&&EXIMG_KEY[k]||null;
 }
-const FG_MOVE_RULE=`move: Bewegungsmuster für die Animation, genau einer dieser Keys: ${Object.keys(FG_PAT).filter(k=>!/^s_/.test(k)).join(', ')}. Nur wenn der Bewegungsablauf wirklich passt, sonst "".`;
-const FG_MOVE_RULE_S=`move: Animation der Dehnung, genau einer dieser Keys: ${Object.keys(FG_PAT).filter(k=>/^s_/.test(k)).join(', ')}. Nur wenn die Position wirklich passt, sonst "".`;
+function exImgHTML(id,cls){const a=_exImgUrl(id,0),b=_exImgUrl(id,1);
+  return `<div class="exi ${cls||''}"><img src="${a}" alt="" loading="lazy" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${_exImgAlt(id,0)}'}else this.closest('.exi').classList.add('fail')"><img class="b" src="${b}" alt="" loading="lazy" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${_exImgAlt(id,1)}'}else this.style.display='none'"></div>`;}
+let _miFigEx=null;
 function _renderInfoFig(ex){
-  const el=document.getElementById('mi-fig');if(!el)return;
-  const pat=figPatternFor(ex);const st=el.querySelector('.fg-stage');if(st)fgStop(st);
-  if(!pat){el.style.display='none';el.innerHTML='';return;}
+  const el=document.getElementById('mi-fig');if(!el)return;_miFigEx=ex;
+  const id=exImgId(ex);
   el.style.display='block';
-  el.innerHTML=`<div class="fg-stage"></div><div class="fg-cue"></div>`;
-  fgAnimate(el.querySelector('.fg-stage'),pat,{cue:el.querySelector('.fg-cue')});
+  el.innerHTML=id?exImgHTML(id,'big')+`<button class="exi-fix" onclick="openImgPicker()">Bild passt nicht?</button>`
+    :`<button class="exi-fix" onclick="openImgPicker()">＋ Bild auswählen</button>`;
 }
 function _timerFig(icon,ex,show){
-  const pat=show?figPatternFor(ex):null;
-  if(!pat){if(icon.classList.contains('fthumb')){fgStop(icon);icon.classList.remove('fthumb');icon.innerHTML='';delete icon.dataset.fg;icon.onclick=null;icon.removeAttribute('role');icon.removeAttribute('aria-label');}return false;}
-  if(icon.dataset.fg!==pat._ck||!icon._fgRun){icon.dataset.fg=pat._ck;icon.classList.add('fthumb');fgAnimate(icon,pat,{tight:1,noMuscles:1});
+  const id=show?exImgId(ex):null;
+  if(!id){if(icon.classList.contains('fthumb')){icon.classList.remove('fthumb');icon.innerHTML='';delete icon.dataset.fg;icon.onclick=null;icon.removeAttribute('role');icon.removeAttribute('aria-label');}return false;}
+  if(icon.dataset.fg!==id){icon.dataset.fg=id;icon.classList.add('fthumb');icon.innerHTML=exImgHTML(id,'thumb');
     icon.onclick=()=>{try{peekExercise(tIdx);}catch(e){}};icon.setAttribute('role','button');icon.setAttribute('aria-label','Ausführung ansehen');}
   return true;
 }
+function openImgPicker(){const ex=_miFigEx;if(!ex)return;
+  const m=document.getElementById('modal-imgpick');m.classList.add('open');
+  const inp=document.getElementById('ip-q');inp.value=ex.en||(/^[\x00-\x7f]+$/.test(ex.name)?ex.name:'');renderImgPicker();setTimeout(()=>inp.focus(),50);}
+function renderImgPicker(){const q=document.getElementById('ip-q').value;const res=exImgSearch(q,24);
+  document.getElementById('ip-list').innerHTML=(res.length?res.map(id=>`<button class="ip-item" onclick="pickExImg('${id}')"><img src="${_exImgUrl(id,0)}" loading="lazy" alt="" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='${_exImgAlt(id,0)}'}"><span>${id.replace(/_/g,' ')}</span></button>`).join('')
+    :`<div class="ip-empty">${q?'Nichts gefunden. Englische Begriffe funktionieren am besten (z.B. „row“, „lunge“, „stretch“).':'Suchbegriff eingeben, z.B. „inverted row“'}</div>`);}
+function pickExImg(id){const ex=_miFigEx;if(!ex)return;setExImgOverride(ex.name,id);closeModal('modal-imgpick');_renderInfoFig(ex);try{updateTimer();}catch(e){}showNote(id?'✓ Bild gespeichert':'✓ Kein Bild für diese Übung');}
 
 // ─── Exercise detail sheet ───────────────────────────────────────────────────
 let _currentInfoEx=null;
@@ -5380,8 +4901,8 @@ Nutze wenn möglich exakt diese Übungsnamen: ${names}.
 Formate: "sets" (klassische Sätze), "rounds" (Zirkel, feste Runden), "amrap" (max. Runden in X Min), "emom" (jede Minute), "tabata" (20/10), "complex" (Übungen am Stück ohne Absetzen), "ladder" (steigende Wdh, Feld ladder).
 reps bei einseitigen Übungen (bilateral true) = GESAMT beider Seiten. Zeitübungen: duration in s, reps 0.
 muscles nur aus: ${Object.keys(MUSCLE_DE).filter(k=>k!=='fullbody').join(', ')}.
-${FG_MOVE_RULE}
-NUR JSON: {"title":"kurzer Titel","format":"rounds","rounds":4,"capMin":0,"emomMin":0,"tabataInt":0,"ladder":[],"restSec":60,"exercises":[{"name":"...","reps":10,"duration":0,"sets":1,"rest":0,"bilateral":false,"equip":"kettlebell","muscles":["glutes"],"tip":"...","details":"...","mistakes":"...","move":""}],"changes":[],"note":"1 Satz","briefing":{"focus":"max 8 Wörter","why":"1 Satz: was das Workout trainiert","structure":"1 Satz zum Ablauf","goal":"1 Satz Ziel"}}`;
+${EXIMG_RULE}
+NUR JSON: {"title":"kurzer Titel","format":"rounds","rounds":4,"capMin":0,"emomMin":0,"tabataInt":0,"ladder":[],"restSec":60,"exercises":[{"name":"...","reps":10,"duration":0,"sets":1,"rest":0,"bilateral":false,"equip":"kettlebell","muscles":["glutes"],"tip":"...","details":"...","mistakes":"...","en":""}],"changes":[],"note":"1 Satz","briefing":{"focus":"max 8 Wörter","why":"1 Satz: was das Workout trainiert","structure":"1 Satz zum Ablauf","goal":"1 Satz Ziel"}}`;
     const content=[];if(img)content.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:img}});content.push({type:'text',text:prompt});
     const raw=await callAPI([{role:'user',content}],2000);
     const o=extractObj(raw);
@@ -6303,8 +5824,8 @@ REGELN:
 - Reihenfolge anatomisch sinnvoll (von oben nach unten oder gruppiert), nicht springen.
 - tip: max 8 Wörter. details: max 12 Wörter, worauf zu achten ist. mistakes: max 8 Wörter.
 - Intensität: leichtes Ziehen, kein Schmerz. Erwähne ruhiges Weiteratmen.
-${FG_MOVE_RULE_S}
-Antworte NUR mit JSON-Array: [{"name":"...","type":"hold","duration":40,"reps":null,"rest":12,"sets":1,"icon":"◈","tip":"...","muscles":["hams"],"bilateral":true,"details":"...","mistakes":"...","move":"","warmup":false}]
+${EXIMG_RULE}
+Antworte NUR mit JSON-Array: [{"name":"...","type":"hold","duration":40,"reps":null,"rest":12,"sets":1,"icon":"◈","tip":"...","muscles":["hams"],"bilateral":true,"details":"...","mistakes":"...","en":"","warmup":false}]
 Bekannte Dehnübungen als Orientierung: ${STRETCH_LIB.slice(0,14).map(e=>e.name).join(', ')}.`;
   window._genKindHint='stretch';show('s-gen');
   const gt=document.getElementById('gen-title');if(gt)gt.textContent='Dehn-Session wird erstellt...';
@@ -6382,8 +5903,8 @@ TRAININGSWISSENSCHAFTLICHE REGELN:
 Typen: type:"time" zeitbasiert, type:"reps" zählbar (dann reps:N), type:"hold" Halten, type:"amrap" max Wdh in Zeit. Anzahl der Hauptübungen genau wie in den Vorgaben (steht dort keine Zahl: 5–7) + 2–3 Warmup.
 ${_coachContext()}${_prefsTxt()}${_extraTxt}
 ${BRIEF_RULES}
-${FG_MOVE_RULE}
-Antworte NUR mit JSON-Objekt: {"briefing":{"focus":"...","why":"...","structure":"...","goal":"..."},"exercises":[ÜBUNGEN]} — ÜBUNGEN ist ein Array aus Objekten wie: [{"name":"...","why":"max 8 Wörter","type":"time","duration":40,"reps":null,"rest":20,"sets":3,"group":null,"icon":"◈","tip":"max 8 Wörter","muscles":["chest"],"bilateral":false,"details":"max 12 Wörter","mistakes":"max 8 Wörter","move":"","warmup":false,"cooldown":false}]
+${EXIMG_RULE}
+Antworte NUR mit JSON-Objekt: {"briefing":{"focus":"...","why":"...","structure":"...","goal":"..."},"exercises":[ÜBUNGEN]} — ÜBUNGEN ist ein Array aus Objekten wie: [{"name":"...","why":"max 8 Wörter","type":"time","duration":40,"reps":null,"rest":20,"sets":3,"group":null,"icon":"◈","tip":"max 8 Wörter","muscles":["chest"],"bilateral":false,"details":"max 12 Wörter","mistakes":"max 8 Wörter","en":"","warmup":false,"cooldown":false}]
 Halte tip/details/mistakes SEHR kurz (Stichworte, keine Sätze).
 sets: Zahl 2-4 für Hauptübungen (je nach Ziel/Intensität), 1 für Warmup.
 group (optional): Übungen, die als SUPERSATZ im direkten Wechsel laufen, bekommen denselben group-String ("A","B"). Gruppierte Übungen: gleiche sets-Zahl, kurze rest (10-30s), im Array direkt nebeneinander.
@@ -8050,7 +7571,7 @@ function isHoldEx(ex){return !!ex&&ex.type!=='reps'&&(ex.type==='hold'||ex.type=
 // Sum only actual repetitions, never held-seconds keys (which end in _sec).
 // Strip characters that would be interpreted as HTML when shown in the UI
 function _cleanTxt(s){return String(s==null?'':s).replace(/[<>]/g,'').trim();}
-function _cleanEx(e){if(!e)return e;if(e.move!==undefined&&!(typeof FG_PAT!=='undefined'&&FG_PAT[e.move]))delete e.move;['name','tip','details','mistakes'].forEach(k=>{if(typeof e[k]==='string')e[k]=_cleanTxt(e[k]);});return e;}
+function _cleanEx(e){if(!e)return e;if(e.en!==undefined){e.en=String(e.en||'').replace(/[^\x20-\x7e]/g,'').slice(0,60);if(!e.en)delete e.en;}delete e.move;['name','tip','details','mistakes'].forEach(k=>{if(typeof e[k]==='string')e[k]=_cleanTxt(e[k]);});return e;}
 function repTotal(repLog){return Object.entries(repLog||{}).filter(([k])=>!/_sec(_[LR])?$/.test(k)).reduce((s,[,v])=>s+(v||0),0);}
 // Reps in ONE round of a circuit (holds don't add rep-volume; bilateral counts both sides)
 function _perRoundReps(exs){return (exs||[]).reduce((s,e)=>s+(isHoldEx(e)?0:((e.reps||0)*(e.bilateral?2:1))),0);}
@@ -8461,7 +7982,7 @@ function adoptExercisesToLibrary(exercises){
       tip:ex.tip||'',
       details:ex.details||'',
       mistakes:ex.mistakes||'',
-      move:ex.move||'',
+      en:ex.en||'',
       gym:!!ex.trackWeight,
       equip:exEquip(ex),
       custom:true,
@@ -10816,8 +10337,8 @@ Finde 1–4 dazu passende Übungen (Körpergewicht oder mit üblichem Equipment$
 NICHT doppeln mit: ${have}.
 muscles NUR aus dieser Liste (englische Keys): ${keys}.
 Antworte NUR mit JSON-Array, sonst nichts:
-${FG_MOVE_RULE}
-[{"name":"deutscher Name","muscles":["calves"],"bilateral":false,"equip":"bodyweight|bar|dumbbell|band|none","tip":"kurzer Ausführungstipp DE","details":"Ausführung in 1-2 Sätzen DE","mistakes":"häufiger Fehler DE","move":""}]`;
+${EXIMG_RULE}
+[{"name":"deutscher Name","muscles":["calves"],"bilateral":false,"equip":"bodyweight|bar|dumbbell|band|none","tip":"kurzer Ausführungstipp DE","details":"Ausführung in 1-2 Sätzen DE","mistakes":"häufiger Fehler DE","en":""}]`;
     const raw=await callAPI([{role:'user',content:prompt}],1000);
     const parsed=extractJSON(raw);
     const arr=(Array.isArray(parsed)?parsed:[parsed]).filter(e=>e&&e.name&&Array.isArray(e.muscles));
