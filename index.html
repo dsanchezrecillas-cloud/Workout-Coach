@@ -517,6 +517,9 @@ html[data-theme="light"] #timer-wrap.compact{background:rgba(246,243,253,.95)!im
 .aw-banner{display:flex;align-items:center;gap:10px;justify-content:space-between;background:rgba(var(--amRGB),.1);border:1px solid rgba(var(--amRGB),.3);border-radius:12px;padding:11px 13px}
 .aw-banner b{display:block;font-size:13px;color:var(--am)}.aw-banner span{font-size:12px;color:var(--su)}
 .aw-banner button{background:none;border:1px solid var(--br);border-radius:9px;padding:7px 10px;color:var(--su);font:600 12px var(--f);cursor:pointer;flex:none}
+.kb-add{display:flex;gap:7px;margin-top:4px}
+.kb-add input{flex:1;min-width:0;background:var(--up);border:1px solid var(--br);border-radius:10px;padding:10px 11px;color:var(--tx);font:500 14px var(--f)}
+.kb-add button{flex:none;padding:0 13px;border-radius:10px;background:rgba(var(--acRGB),.14);border:1px solid rgba(var(--acRGB),.32);color:var(--ac);font:600 13px var(--f);cursor:pointer}
 </style>
 </head>
 <body>
@@ -1158,7 +1161,6 @@ html[data-theme="light"] #timer-wrap.compact{background:rgba(246,243,253,.95)!im
   <div class="card set-card">
     <div class="set-row-t">Meine Kettlebells</div><div class="set-row-s" style="margin-bottom:10px">Gilt für alle Workouts und den Plan.</div>
     <div id="kb-list-set" style="display:flex;flex-direction:column;gap:7px;margin-bottom:10px"></div>
-    <button onclick="addKb()" class="chip">+ Kettlebell hinzufügen</button>
   </div>
   <div class="card set-card">
     <div class="set-row-t">Meine Vorlieben</div><div class="set-row-s" style="margin-bottom:12px">Fließt in jedes Workout und jeden Plan ein. Auch über ★ ♥ ⊘ bei jeder Übung setzbar.</div>
@@ -1804,7 +1806,7 @@ html[data-theme="light"] #timer-wrap.compact{background:rgba(246,243,253,.95)!im
     <div id="sess-kb-detail" style="display:none;background:var(--up);border:1px solid var(--br);border-radius:11px;padding:12px;margin-bottom:18px">
       <div style="font-size:11px;color:var(--mu);margin-bottom:9px">Deine Kettlebells</div>
       <div id="kb-list" style="display:flex;flex-direction:column;gap:7px;margin-bottom:10px"></div>
-      <button onclick="addKb()" style="width:100%;padding:9px;border-radius:9px;background:rgba(var(--acRGB),.1);border:1px solid rgba(var(--acRGB),.26);color:var(--ac);font-size:12px;font-weight:600;font-family:var(--f)">+ Kettlebell hinzufügen</button>
+
       <div style="font-size:11px;color:var(--mu);margin-top:9px;line-height:1.5">Trag jede Kettlebell mit ihrem Gewicht ein. Die App wählt je Übung ein passendes Gewicht — und weiß, dass Doppel-KB-Übungen nur mit zwei gleich schweren gehen. Das tatsächliche Gewicht bestätigst du beim Training.</div>
     </div>
     <div style="font-size:10px;color:var(--mu);letter-spacing:.1em;text-transform:uppercase;font-weight:600;margin-bottom:4px">Anzahl Übungen</div>
@@ -4326,15 +4328,21 @@ function renderKbList(){
 function _renderKbInto(el){
   if(!el)return;
   const g=_kbGroups();
-  if(!g.length){el.innerHTML='<div style="font-size:12px;color:var(--mu);padding:2px 0">Noch keine Kettlebell eingetragen.</div>';return;}
+  const add=`<div class="kb-add"><input inputmode="decimal" placeholder="Gewichte in kg, z.B. 8, 12, 16" aria-label="Kettlebell-Gewichte" onkeydown="if(event.key==='Enter')addKbFrom(this)"><button onclick="addKbFrom(this.previousElementSibling)">Hinzufügen</button></div>`;
+  if(!g.length){el.innerHTML='<div style="font-size:12px;color:var(--mu);padding:2px 0 4px">Noch keine Kettlebell eingetragen. Mehrere Gewichte mit Komma trennen.</div>'+add;return;}
   el.innerHTML=g.map(x=>`<div class="kb-row">
-    <button onclick="adjKbW(${x.w},-2)" class="kb-b">−</button><span class="kb-w">${x.w} kg</span><button onclick="adjKbW(${x.w},2)" class="kb-b ac">+</button>
+    <button onclick="adjKbW(${x.w},-1)" class="kb-b">−</button><span class="kb-w">${String(x.w).replace('.',',')} kg</span><button onclick="adjKbW(${x.w},1)" class="kb-b ac">+</button>
     <div class="kb-seg"><button class="${x.n===1?'on':''}" onclick="setKbCount(${x.w},1)">1×</button><button class="${x.n===2?'on':''}" onclick="setKbCount(${x.w},2)">2×</button></div>
     <button onclick="removeKbW(${x.w})" aria-label="Entfernen" class="kb-b no">${ic('close',13)}</button></div>`).join('')+
-    `<div class="kb-sum">${kbHasPair()?`${ic('check',13,2.6)} Übungen mit zwei Kugeln möglich (${g.filter(x=>x.n>=2).map(x=>x.w+' kg').join(', ')})`:'Nur einzelne Kugeln — Übungen mit zwei Kugeln werden durch einarmige Varianten ersetzt.'}</div>`;
+    `<div class="kb-sum">${kbHasPair()?`${ic('check',13,2.6)} Übungen mit zwei Kugeln möglich (${g.filter(x=>x.n>=2).map(x=>x.w+' kg').join(', ')})`:'Nur einzelne Kugeln — Übungen mit zwei Kugeln werden durch einarmige Varianten ersetzt.'}</div>`+add;
 }
 function addKb(){const g=_kbGroups();let w=g.length?g[g.length-1].w+4:12;while(g.some(x=>x.w===w))w+=2;g.push({w,n:1});_kbSaveGroups(g);}
-function adjKbW(w,d){const g=_kbGroups();const x=g.find(e=>e.w===w);if(!x)return;const nw=Math.max(2,w+d);const y=g.find(e=>e.w===nw);if(y){y.n=Math.min(2,y.n+x.n);g.splice(g.indexOf(x),1);}else x.w=nw;_kbSaveGroups(g);}
+// ± 1 kg; belegte Gewichte werden übersprungen statt zusammengelegt
+function adjKbW(w,d){const g=_kbGroups();const x=g.find(e=>e.w===w);if(!x)return;let nw=w+d;while(nw>=1&&nw<=100&&g.some(e=>e!==x&&e.w===nw))nw+=d;if(nw<1||nw>100)return;x.w=nw;_kbSaveGroups(g);}
+function addKbFrom(inp){if(!inp)return;const vals=String(inp.value||'').split(/[;,\s]+/).map(v=>parseFloat(v)).filter(v=>v>0&&v<=100).map(v=>Math.round(v*2)/2);
+  if(!vals.length){showErr('Bitte Gewicht(e) in kg eingeben, z.B. 8, 12, 16');return;}
+  const g=_kbGroups();vals.forEach(v=>{const x=g.find(e=>e.w===v);if(x)x.n=Math.min(2,x.n+1);else g.push({w:v,n:1});});g.sort((a,b)=>a.w-b.w);_kbSaveGroups(g);
+  showNote('✓ '+vals.map(v=>String(v).replace('.',',')+' kg').join(', ')+' eingetragen');}
 function setKbCount(w,n){const g=_kbGroups();const x=g.find(e=>e.w===w);if(x){x.n=n;_kbSaveGroups(g);}}
 function removeKbW(w){_kbSaveGroups(_kbGroups().filter(e=>e.w!==w));}
 // Exercises that need two bells are hidden from swaps/alternatives without a pair
