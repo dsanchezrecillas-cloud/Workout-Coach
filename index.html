@@ -495,6 +495,19 @@ html[data-theme="light"] #timer-wrap.compact{background:rgba(246,243,253,.95)!im
 #ex-icon.fthumb{width:72px!important;height:72px!important;border-radius:14px!important;padding:2px;background:var(--up)!important;border:1px solid var(--br)!important;cursor:pointer;overflow:hidden}
 #ex-icon.fthumb svg{width:100%;height:100%}
 html[data-theme="light"]{--fg-bodyN:#d9d1f0;--fg-bodyF:#a094c8;--fg-line:#4a3f72;--fg-hair:#6a5c98;--fg-eqN:#cfc5ec;--fg-eqF:#b4a8da;--fg-accN:#8b5cf6;--fg-accF:#b9a1f7;--fg-m1N:#f43f5e;--fg-m1F:#f59bb0;--fg-m2N:#f3b3c4;--fg-m2F:#e3c6d3;--fg-s1N:#0284c7;--fg-s1F:#7cc3e6;--fg-s2N:#93d0ee;--fg-s2F:#c4e3f3}
+.aw-date{flex:1;display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--mu);font-weight:600}
+.aw-date input{background:var(--up);border:1px solid var(--br);border-radius:10px;padding:10px;color:var(--tx);font:500 14px var(--f);width:100%;box-sizing:border-box}
+.aw-opt{display:block;width:100%;text-align:left;background:var(--up);border:1.5px solid var(--br);border-radius:12px;padding:11px 13px;margin-bottom:7px;color:var(--tx);font-family:var(--f);cursor:pointer}
+.aw-opt b{display:block;font-size:14px;margin-bottom:2px}.aw-opt span{font-size:12px;color:var(--mu)}
+.aw-opt.on{border-color:var(--ac);background:rgba(var(--acRGB),.12)}
+.aw-row{display:flex;gap:10px;align-items:baseline;padding:8px 2px;border-bottom:1px solid var(--br);font-size:13px}
+.aw-row .aw-d{width:74px;color:var(--mu);font-weight:600;flex:none}.aw-row .aw-f{flex:1;color:var(--tx)}.aw-row .aw-m{color:var(--mu);font-size:12px}
+.aw-row.trip .aw-f{color:var(--am)}
+.aw-trip{font-size:12px;font-weight:600;color:var(--am);background:rgba(var(--amRGB),.1);border-radius:9px;padding:7px 10px;margin-bottom:4px}
+.aw-cta{width:100%;padding:11px;border-radius:12px;background:var(--up);border:1px dashed var(--br);color:var(--su);font:600 13px var(--f);cursor:pointer}
+.aw-banner{display:flex;align-items:center;gap:10px;justify-content:space-between;background:rgba(var(--amRGB),.1);border:1px solid rgba(var(--amRGB),.3);border-radius:12px;padding:11px 13px}
+.aw-banner b{display:block;font-size:13px;color:var(--am)}.aw-banner span{font-size:12px;color:var(--su)}
+.aw-banner button{background:none;border:1px solid var(--br);border-radius:9px;padding:7px 10px;color:var(--su);font:600 12px var(--f);cursor:pointer;flex:none}
 </style>
 </head>
 <body>
@@ -959,6 +972,7 @@ html[data-theme="light"]{--fg-bodyN:#d9d1f0;--fg-bodyF:#a094c8;--fg-line:#4a3f72
     <div style="height:5px;background:var(--br);border-radius:3px"><div id="plan-prog-bar" style="height:100%;background:linear-gradient(90deg,#7c3aed,#a855f7);border-radius:3px;transition:width .5s;width:0"></div></div>
   </div>
 
+  <div id="plan-away" style="margin-bottom:12px"></div>
   <!-- Muscles this week (collapsible) -->
   <details id="plan-wkfig" class="card" style="margin-bottom:12px;padding:12px 14px">
     <summary style="font-size:13px;font-weight:600;color:var(--tx);cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center">Muskeln diese Woche<span style="font-size:11px;color:var(--ac);font-weight:600">anzeigen</span></summary>
@@ -1537,6 +1551,16 @@ html[data-theme="light"]{--fg-bodyN:#d9d1f0;--fg-bodyF:#a094c8;--fg-line:#4a3f72
       <button aria-label="Schließen" onclick="closeModal('modal-reschedule')" style="color:var(--mu);font-size:18px;width:30px;height:30px;display:flex;align-items:center;justify-content:center">✕</button>
     </div>
     <div id="reschedule-body"></div>
+  </div>
+</div>
+
+<div class="modal-ov" id="modal-away">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <div style="font-size:16px;font-weight:700">Unterwegs</div>
+      <button aria-label="Schließen" onclick="closeModal('modal-away')" style="color:var(--mu);font-size:18px;width:30px;height:30px;display:flex;align-items:center;justify-content:center">✕</button>
+    </div>
+    <div id="away-body"></div>
   </div>
 </div>
 
@@ -2778,7 +2802,7 @@ async function fetchCoach(force){
     const h=new Date().getHours(),timeOfDay=h<12?'Morgen':h<18?'Mittag':'Abend';
     const profCtx=profileTxt();
     const _tt=nextTipTopic();
-    const planCtx=plan?`Aktiver Plan: ${plan.title||''}, ${planNotStarted()?'startet am '+plan.startDate+' (noch nicht begonnen)':'Woche '+(getCurrentWeekIdx()+1)+'/'+plan.weeks.length}, ${plan.weeks.flatMap(w=>w.sessions).filter(s=>s.done).length} Sessions abgeschlossen.`:'Kein aktiver Trainingsplan.';
+    const planCtx=plan?`${(()=>{try{return awayCtxTxt();}catch(e){return '';}})()}Aktiver Plan: ${plan.title||''}, ${planNotStarted()?'startet am '+plan.startDate+' (noch nicht begonnen)':'Woche '+(getCurrentWeekIdx()+1)+'/'+plan.weeks.length}, ${plan.weeks.flatMap(w=>w.sessions).filter(s=>s.done).length} Sessions abgeschlossen.`:'Kein aktiver Trainingsplan.';
     /*COACH*/raw=await callAPI([{role:'user',content:`Heute ist ${todayIso()}, ${timeOfDay}. Du bist Trainingswissenschaftler und persönlicher Coach.${profCtx?'\n\nNutzer-Profil: '+profCtx:''}\n\nAktiver Trainingsplan: ${planCtx}\n\nSTATUS HEUTE: ${todayStatusTxt()}\n\nTrainingsverlauf (neueste zuerst):\n${histTxt()}${journalCtx()?'\n\nTagebuch des Nutzers (neueste Einträge): '+journalCtx():''}\n\nGib eine kurze, persönliche Empfehlung für heute. Wende diese Regeln an: Letztes RPE >=9 -> heute leicht oder Pause. Gleiche Muskelgruppe vor <48h trainiert -> andere Muskelgruppe oder Erholung. 3+ Trainingstage in Folge -> Pausentag empfehlen. Mehr als 5 Tage Pause -> sanfter Wiedereinstieg, nicht ueberkompensieren. Notizen und Tagebucheinträge zu Schmerzen, Schlafmangel oder Stress ernst nehmen und die Empfehlung daran anpassen (Schmerz -> betroffene Region schonen; schlechter Schlaf -> Intensität runter). Wenn laut STATUS HEUTE bereits trainiert wurde: NICHT zu einem weiteren Workout raten, sondern Erholung/Ernährung/Ausblick. Ist heute ein geplanter Trainingstag und noch offen, beziehe dich darauf. Ernährungstipps MÜSSEN zur angegebenen Ernährungsform passen (bei vegetarisch keine Fleisch-/Fischempfehlung, bei vegan zusätzlich keine Milch/Ei). Ohne Angabe zur Ernährung keine spezifischen Lebensmittel-Empfehlungen. Sei konkret, keine Floskeln. LÄNGE: message MAXIMAL 2 kurze Sätze (zusammen unter 30 Wörtern). tip MAXIMAL 1 Satz unter 15 Wörtern. Keine Wiederholungen, keine Einleitungen wie 'dein Körper sendet ein Signal'.${tipPromptTxt(_tt)}\n\nNUR JSON: {"message":"2-3 persönliche Sätze DE","tip":"1 konkreter Tipp DE"}`}],900);
     let obj;
     try{const s=extractJSON(raw);obj=Array.isArray(s)?s[0]:s;}catch(pe){obj=null;}
@@ -9024,7 +9048,9 @@ function startPlanSession(){
     : '';
   const fmtTxt=(sess.format&&sess.format!=='sets'&&FORMAT_DE[sess.format])?` FORMAT: Diese Session läuft als ${FORMAT_DE[sess.format]} — wähle 3–5 Übungen, die in diesem Format gut funktionieren${plan.kbFocus?' (Schwerpunkt Kettlebell)':''}.`:'';
   const doseTxt=fmtTxt+` Aus Intensität abgeleitet: sets=${rec.sets}, rest≈${rec.rest}s pro Hauptübung — halte dich daran, davon hängt das Zeitbudget ab.`;
-  const locTxt=isGym
+  const locTxt=sess.travel
+    ? `\nORT: UNTERWEGS / HOTELZIMMER. Nur Körpergewicht, wenig Platz, leise: KEINE Sprünge, kein Stampfen. Maximal ${sess.durationMin||20} Minuten. Lieber kurz und machbar als vollständig.`
+    : isGym
     ? `\nORT: FITNESSSTUDIO. Nutze bewusst die Studio-Optionen — Maschinen, Kabelzug, Lang-/Kurzhantel. Der Nutzer fährt ins Studio, um Geräte zu nutzen; schlage KEINE reinen Körpergewichtsübungen vor, die er zuhause machen könnte. Ausnahmen, wo Körpergewicht überlegen ist: Klimmzüge und Dips. Wiederholungen 5-10 bei Kraft, 8-12 bei Aufbau. WICHTIG: Gewichtsangaben nicht raten — schreibe stattdessen in details "Gewicht so wählen, dass die letzten 2 Wdh schwer sind". Verfügbare Geräte-Übungen (Auswahl): ${STUDIO_LIB.slice(0,28).map(e=>e.name).join(', ')}.`
     : `\nORT: ZUHAUSE. Nur das angegebene Equipment. Schwerer wird über Tempo, Hebel, einbeinige/einarmige Varianten und Pausen im Bewegungsablauf — nicht über Zusatzgewicht.`;
   const totalW=plan.weeks.length;
@@ -9571,7 +9597,139 @@ async function deleteCalSession(){
   updatePlanHome();
 }
 
+// ─── Unterwegs: Woche vor einer Reise umplanen ──────────────────────────────
+// Vorziehen & zusammenlegen (weniger, dafür etwas längere Einheiten vor der Reise),
+// Unterwegs-Version (kurz, ohne Geräte) oder Auslassen. Einheiten aus der Folgewoche,
+// die in die Reise fallen, rutschen auf den ersten freien Tag danach.
+const _awEsc=t=>String(t??'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const _AW_UP=['chest','back','shoulders','arms','lats','biceps','triceps','upper_back'];
+const _AW_LO=['quads','hams','glutes','calves','legs','core'];
+function _awAdd(iso,n){const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return _ymd(d);}
+function _awMon(p){const s=new Date(p.startDate+'T12:00:00');const sd=s.getDay();const m=new Date(s);m.setDate(s.getDate()+(sd===0?-6:1-sd));return m;}
+function _awDate(p,wi,dow){const m=_awMon(p);const d=new Date(m);d.setDate(m.getDate()+wi*7+(dow===0?6:dow-1));return _ymd(d);}
+function _awWeek(p,iso){const m=_awMon(p);m.setHours(12,0,0,0);return Math.floor(Math.round((new Date(iso+'T12:00:00')-m)/864e5)/7);}
+function _awDow(iso){return new Date(iso+'T12:00:00').getDay();}
+function _awTrained(iso){return log.some(w=>String(w.date||'').slice(0,10)===iso);}
+function _awFmt(iso){const d=new Date(iso+'T12:00:00');return DAYS[d.getDay()]+' '+d.getDate()+'.'+(d.getMonth()+1)+'.';}
+function _awMuscles(s){try{return focusMuscleGroups(s.origFocus&&s.merged?s.focus:s.focus)||[];}catch(e){return [];}}
+function _awRegion(ms){const u=ms.some(m=>_AW_UP.includes(m)),l=ms.some(m=>_AW_LO.includes(m));return u&&l?'F':u?'U':l?'L':'F';}
+function _awName(ms){const u=ms.some(m=>_AW_UP.includes(m)),l=ms.some(m=>_AW_LO.includes(m)&&m!=='core');return u&&l?'Ganzkörper':u?'Oberkörper':l?'Unterkörper & Core':'Ganzkörper';}
+function awayPlan(fromIso,toIso,mode){
+  if(!plan?.weeks?.length)return {err:'Kein aktiver Plan.'};
+  if(!fromIso||!toIso)return {err:'Bitte Zeitraum wählen.'};
+  if(toIso<fromIso)[fromIso,toIso]=[toIso,fromIso];
+  const today=todayIso();if(toIso<today)return {err:'Der Zeitraum liegt in der Vergangenheit.'};
+  const p=JSON.parse(JSON.stringify(plan));
+  const open=[];p.weeks.forEach((w,wi)=>(w.sessions||[]).forEach(s=>{if(s.done||s.skipped)return;const d=_awDate(p,wi,s.dow);if(d>=today)open.push({wi,s,d});}));
+  const inAway=open.filter(o=>o.d>=fromIso&&o.d<=toIso);
+  if(!inAway.length)return {p,none:true,rows:_awRows(p,today,toIso),from:fromIso,to:toIso,mode};
+  const fromWeek=_awWeek(p,fromIso);
+  const main=inAway.filter(o=>o.wi<=fromWeek),post=inAway.filter(o=>o.wi>fromWeek);
+  const blocked=new Set(p.blockedDays||[]);
+  const move=(o,iso)=>{const nw=_awWeek(p,iso);if(nw<0||nw>=p.weeks.length)return false;const arr=p.weeks[o.wi].sessions;const i=arr.indexOf(o.s);if(i>=0)arr.splice(i,1);o.s.dow=_awDow(iso);p.weeks[nw].sessions.push(o.s);o.wi=nw;o.d=iso;return true;};
+  const drop=o=>{o.s.skipped=true;o.s.awaySkip=true;};
+  let info='';
+  if(mode==='pull'){
+    const pre=open.filter(o=>o.d<fromIso);
+    const preDays=new Set(pre.map(o=>o.d));
+    const slots=[];
+    for(let d=_awTrained(today)?_awAdd(today,1):today;d<fromIso;d=_awAdd(d,1)){
+      const wi=_awWeek(p,d);if(wi<0||wi>=p.weeks.length)continue;
+      if(blocked.has(_awDow(d))&&!preDays.has(d))continue;
+      if(p.weeks[wi].sessions.some(s=>s.done&&_awDate(p,wi,s.dow)===d))continue;
+      slots.push(d);}
+    if(!slots.length)return {err:'Vor der Reise ist kein freier Tag mehr. Nimm „Unterwegs-Version“ oder „Auslassen“.'};
+    const S=[...pre,...main].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
+    // Gruppen bilden: benachbarte Einheiten mit der kürzesten Gesamtdauer zusammenlegen, bis es passt
+    let groups=S.map(o=>[o]);
+    while(groups.length>slots.length){let bi=0,bd=1e9;for(let i=0;i<groups.length-1;i++){const dur=[...groups[i],...groups[i+1]].reduce((a,o)=>a+(o.s.durationMin||30),0);if(dur<bd){bd=dur;bi=i;}}groups.splice(bi,2,[...groups[bi],...groups[bi+1]]);}
+    // Tage wählen: bestehende Tage behalten, Rest möglichst weit auseinander
+    const n=groups.length;let chosen=[];
+    groups.forEach(g=>{const own=g.find(o=>preDays.has(o.d)&&slots.includes(o.d));if(own&&!chosen.includes(own.d))chosen.push(own.d);});
+    chosen=chosen.slice(0,n);
+    const dist=(a,b)=>Math.abs(Math.round((new Date(a+'T12:00:00')-new Date(b+'T12:00:00'))/864e5));
+    while(chosen.length<n){let best=null,bv=-1;slots.forEach(sl=>{if(chosen.includes(sl))return;const v=chosen.length?Math.min(...chosen.map(c=>dist(c,sl))):100-slots.indexOf(sl);if(v>bv){bv=v;best=sl;}});chosen.push(best);}
+    chosen.sort();
+    const kept=[];
+    groups.forEach((g,i)=>{const k=g[0];
+      if(g.length>1){const ms=[...new Set(g.flatMap(o=>_awMuscles(o.s)))];if(!k.s.origFocus)k.s.origFocus=k.s.focus;
+        k.s.focus=_awName(ms);const sum=g.reduce((a,o)=>a+(o.s.durationMin||30),0),mx=Math.max(...g.map(o=>o.s.durationMin||30));
+        k.s.durationMin=Math.min(55,Math.max(mx,Math.round(sum*.75/5)*5));k.s.merged=true;k.s.awayMuscles=ms;delete k.s.savedWorkout;delete k.s.exerciseCount;
+        const ints=['easy','medium','hard'];k.s.intensity=ints[Math.max(...g.map(o=>Math.max(0,ints.indexOf(o.s.intensity||'medium'))))];
+        g.slice(1).forEach(drop);}
+      move(k,chosen[i]);kept.push(k);});
+    // Zwei Tage direkt hintereinander mit denselben Muskeln: in Ober-/Unterkörper aufteilen
+    kept.sort((a,b)=>a.d<b.d?-1:1);
+    for(let i=0;i<kept.length-1;i++){const a=kept[i],b=kept[i+1];if(_awAdd(a.d,1)!==b.d)continue;
+      const ma=a.s.awayMuscles||_awMuscles(a.s),mb=b.s.awayMuscles||_awMuscles(b.s);const ra=_awRegion(ma),rb=_awRegion(mb);
+      if(ra!=='F'&&rb!=='F'&&ra!==rb)continue;
+      const all=[...new Set([...ma,...mb])];
+      if(!all.some(m=>_AW_UP.includes(m))||!all.some(m=>_AW_LO.includes(m)&&m!=='core'))continue;
+      // wer vorher eher Beine hatte, bekommt Unterkörper
+      const legsA=ma.filter(m=>_AW_LO.includes(m)).length-ma.filter(m=>_AW_UP.includes(m)).length,legsB=mb.filter(m=>_AW_LO.includes(m)).length-mb.filter(m=>_AW_UP.includes(m)).length;
+      const [up,lo]=legsA>legsB?[b,a]:[a,b];
+      [up,lo].forEach(o=>{if(!o.s.origFocus)o.s.origFocus=o.s.focus;delete o.s.savedWorkout;delete o.s.exerciseCount;o.s.split=true;});
+      up.s.focus='Oberkörper';lo.s.focus='Unterkörper & Core';const avg=Math.round(((up.s.durationMin||30)+(lo.s.durationMin||30))/2/5)*5;up.s.durationMin=lo.s.durationMin=Math.max(avg,30);i++;}
+    const merged=S.length-n;info=merged?`${S.length} Einheiten → ${n} vor der Reise`:`${main.length===1?'1 Einheit':main.length+' Einheiten'} vorgezogen`;
+  }
+  if(mode==='travel'){
+    inAway.forEach(o=>{o.s.travel=true;o.s.equipment=['bodyweight'];o.s.location='home';o.s.durationMin=Math.min(o.s.durationMin||30,20);delete o.s.format;delete o.s.savedWorkout;delete o.s.exerciseCount;});
+    info=`${inAway.length===1?'1 Einheit':inAway.length+' Einheiten'} als kurze Unterwegs-Version`;
+  }
+  if(mode==='skip'){main.forEach(drop);info=`${main.length===1?'1 Einheit entfällt':main.length+' Einheiten entfallen'}`;}
+  if(mode!=='travel')post.forEach(o=>{let d=_awAdd(toIso,1);const wk=o.wi;
+    while(_awWeek(p,d)===wk){if(!blocked.has(_awDow(d))&&!p.weeks[wk].sessions.some(s=>s!==o.s&&!s.skipped&&_awDate(p,wk,s.dow)===d)){move(o,d);return;}d=_awAdd(d,1);}
+    drop(o);});
+  const order=[1,2,3,4,5,6,0];p.weeks.forEach(w=>w.sessions.sort((a,b)=>order.indexOf(a.dow)-order.indexOf(b.dow)));
+  p.away={from:fromIso,to:toIso,mode};
+  return {p,rows:_awRows(p,today,_awAdd(toIso,7)),info,from:fromIso,to:toIso,mode};
+}
+function _awRows(p,from,to){const out=[];p.weeks.forEach((w,wi)=>(w.sessions||[]).forEach(s=>{if(s.skipped||s.done)return;const d=_awDate(p,wi,s.dow);if(d>=from&&d<=to)out.push({d,s});}));return out.sort((a,b)=>a.d<b.d?-1:1);}
+let _away={from:null,to:null,mode:'pull'};
+function openAway(){
+  if(!plan?.weeks?.length){showErr('Kein aktiver Plan.');return;}
+  const t=todayIso();
+  if(!_away.from||_away.from<t){_away.from=_awAdd(t,1);_away.to=_awAdd(t,4);}
+  renderAway();document.getElementById('modal-away').classList.add('open');
+}
+function setAway(k,v){_away[k]=v;if(k==='from'&&_away.to<v)_away.to=v;renderAway();}
+function renderAway(){
+  const el=document.getElementById('away-body');if(!el)return;
+  const modes=[['pull','Vorziehen & zusammenlegen','Einheiten vor der Reise erledigen, bei Bedarf zusammengelegt'],['travel','Unterwegs-Version','Kurz (max. 20 min), ohne Geräte, leise fürs Hotelzimmer'],['skip','Auslassen','Einheiten entfallen, danach geht es normal weiter']];
+  const r=awayPlan(_away.from,_away.to,_away.mode);
+  const trip=`<div class="aw-trip">✈︎ Unterwegs ${_awFmt(_away.from)} – ${_awFmt(_away.to)}</div>`;let tripDone=false;
+  const rows=(r.rows||[]).map(x=>{const inTrip=x.d>=_away.from&&x.d<=_away.to;let pre='';if(!tripDone&&x.d>=_away.from){tripDone=true;pre=trip;}
+    return pre+`<div class="aw-row${inTrip?' trip':''}"><span class="aw-d">${_awFmt(x.d)}</span><span class="aw-f">${_awEsc(focusLabel(x.s.focus))}${x.s.travel?' · unterwegs':''}${x.s.merged?' · zusammengelegt':x.s.split?' · angepasst':''}</span><span class="aw-m">${x.s.durationMin||30} min</span></div>`;}).join('');
+  el.innerHTML=`<div style="font-size:13px;color:var(--su);line-height:1.5;margin-bottom:12px">Wann bist du weg?</div>
+    <div style="display:flex;gap:8px;margin-bottom:14px"><label class="aw-date">Von<input type="date" value="${_away.from}" min="${todayIso()}" onchange="setAway('from',this.value)"></label><label class="aw-date">Bis<input type="date" value="${_away.to}" min="${_away.from}" onchange="setAway('to',this.value)"></label></div>
+    ${modes.map(([id,t,sub])=>`<button class="aw-opt${_away.mode===id?' on':''}" onclick="setAway('mode','${id}')"><b>${t}</b><span>${sub}</span></button>`).join('')}
+    <div style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--mu);font-weight:700;margin:16px 0 6px">Vorschau</div>
+    ${r.err?`<div style="font-size:13px;color:var(--am);line-height:1.5">${_awEsc(r.err)}</div>`:r.none?`<div style="font-size:13px;color:var(--su);line-height:1.5">In diesem Zeitraum ist keine Einheit geplant. Du musst nichts ändern.</div>`:
+      `${r.info?`<div style="font-size:13px;color:var(--ac);font-weight:600;margin-bottom:8px">${_awEsc(r.info)}</div>`:''}${rows}${tripDone?'':trip}${rows?'':'<div style="font-size:12px;color:var(--mu)">Keine weiteren Einheiten in diesem Zeitraum.</div>'}`}
+    <button class="btn btn-ac" style="width:100%;margin-top:16px" ${r.err||r.none?'disabled':''} onclick="applyAway()">Übernehmen</button>`;
+}
+async function applyAway(){
+  const r=awayPlan(_away.from,_away.to,_away.mode);if(r.err||r.none||!r.p)return;
+  r.p._awayUndo=JSON.stringify({weeks:plan.weeks,away:plan.away||null});
+  plan=r.p;savePlan();closeModal('modal-away');
+  try{localStorage.removeItem('coach_cache');}catch(e){}
+  try{renderPlanView(getCurrentWeekIdx());}catch(e){}try{updateHome();}catch(e){}try{updateMissedCard();}catch(e){}
+  showNote('✈︎ Plan angepasst: '+(r.info||'')+'. Gute Reise!');
+}
+function undoAway(){
+  if(!plan?._awayUndo)return;try{const u=JSON.parse(plan._awayUndo);plan.weeks=u.weeks;if(u.away)plan.away=u.away;else delete plan.away;delete plan._awayUndo;savePlan();}catch(e){return;}
+  try{localStorage.removeItem('coach_cache');}catch(e){}
+  try{renderPlanView(getCurrentWeekIdx());}catch(e){}try{updateHome();}catch(e){}showNote('↶ Reiseplanung rückgängig gemacht');
+}
+function awayActive(){return !!(plan?.away&&plan.away.to>=todayIso());}
+function awayCtxTxt(){if(!awayActive())return '';const a=plan.away;const m={pull:'Einheiten wurden vorgezogen/zusammengelegt',travel:'Einheiten laufen als kurze Unterwegs-Version ohne Geräte',skip:'Einheiten entfallen'}[a.mode]||'';
+  return ` Der Nutzer ist vom ${_awFmt(a.from)} bis ${_awFmt(a.to)} unterwegs (${m}). Fehlende Workouts in dieser Zeit sind geplant und kein Rückschritt.`;}
+function renderAwayBanner(){const el=document.getElementById('plan-away');if(!el)return;
+  if(!awayActive()){el.innerHTML=`<button class="aw-cta" onclick="openAway()">✈︎ Unterwegs? Woche umplanen</button>`;return;}
+  const a=plan.away;el.innerHTML=`<div class="aw-banner"><div><b>✈︎ Unterwegs ${_awFmt(a.from)} – ${_awFmt(a.to)}</b><span>${{pull:'Vorgezogen',travel:'Unterwegs-Version',skip:'Ausgelassen'}[a.mode]||''}</span></div>${plan._awayUndo?`<button onclick="undoAway()">Rückgängig</button>`:''}</div>`;}
+
 function renderPlanView(wi=0){
+  try{renderAwayBanner();}catch(e){}
   try{const d=document.getElementById('plan-wkfig');if(d){const fill=()=>{document.getElementById('plan-wkfig-body').innerHTML=weekFigureHTML(170);};if(d.open)fill();d.ontoggle=()=>{if(d.open)fill();d.querySelector('summary span').textContent=d.open?'ausblenden':'anzeigen';};}}catch(e){}
   if(!plan?.weeks?.length){show('s-plan-create');return;}
   currentViewWeek=wi;
