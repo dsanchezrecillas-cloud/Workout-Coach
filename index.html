@@ -503,6 +503,8 @@ html[data-theme="light"]{--fg-bodyN:#d9d1f0;--fg-bodyF:#a094c8;--fg-line:#4a3f72
 .aw-row{display:flex;gap:10px;align-items:baseline;padding:8px 2px;border-bottom:1px solid var(--br);font-size:13px}
 .aw-row .aw-d{width:74px;color:var(--mu);font-weight:600;flex:none}.aw-row .aw-f{flex:1;color:var(--tx)}.aw-row .aw-m{color:var(--mu);font-size:12px}
 .aw-row.trip .aw-f{color:var(--am)}
+.aw-rec{font-style:normal;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--co);background:rgba(var(--coRGB),.14);padding:2px 7px;border-radius:99px;margin-left:6px;vertical-align:2px}
+.aw-why{display:block;margin-top:5px;font-size:12px;color:var(--co)!important}
 .aw-trip{font-size:12px;font-weight:600;color:var(--am);background:rgba(var(--amRGB),.1);border-radius:9px;padding:7px 10px;margin-bottom:4px}
 .aw-cta{width:100%;padding:11px;border-radius:12px;background:var(--up);border:1px dashed var(--br);color:var(--su);font:600 13px var(--f);cursor:pointer}
 .aw-banner{display:flex;align-items:center;gap:10px;justify-content:space-between;background:rgba(var(--amRGB),.1);border:1px solid rgba(var(--amRGB),.3);border-radius:12px;padding:11px 13px}
@@ -9676,6 +9678,30 @@ function awayPlan(fromIso,toIso,mode){
     inAway.forEach(o=>{o.s.travel=true;o.s.equipment=['bodyweight'];o.s.location='home';o.s.durationMin=Math.min(o.s.durationMin||30,20);delete o.s.format;delete o.s.savedWorkout;delete o.s.exerciseCount;});
     info=`${inAway.length===1?'1 Einheit':inAway.length+' Einheiten'} als kurze Unterwegs-Version`;
   }
+  if(mode==='shift'){
+    // Ganze Wochen einschieben, damit Wochentage und Steigerung erhalten bleiben
+    const days=Math.round((new Date(toIso+'T12:00:00')-new Date(fromIso+'T12:00:00'))/864e5)+1;const k=Math.max(1,Math.ceil(days/7));
+    const W=p.weeks[fromWeek];if(!W)return {err:'Reise liegt außerhalb des Plans.'};
+    const moved=W.sessions.filter(s=>!s.done&&!s.skipped&&_awDate(p,fromWeek,s.dow)>=fromIso);
+    W.sessions=W.sessions.filter(s=>!moved.includes(s));
+    const ins=[];for(let i=0;i<k;i++)ins.push({theme:i===k-1?(W.theme||'Aufbau'):'Reise',note:i===k-1?(W.note||''):'',sessions:i===k-1?moved:[],travelWeek:i<k-1});
+    p.weeks.splice(fromWeek+1,0,...ins);
+    const endOld=_awDate(plan,plan.weeks.length-1,0),endNew=_awDate(p,p.weeks.length-1,0);
+    p.away={from:fromIso,to:toIso,mode};
+    const order=[1,2,3,4,5,6,0];p.weeks.forEach(w=>w.sessions.sort((a,b)=>order.indexOf(a.dow)-order.indexOf(b.dow)));
+    return {p,rows:_awRows(p,today,_awAdd(toIso,7)),info:`Plan rückt ${k===1?'eine Woche':k+' Wochen'} nach hinten · Ende ${_awFmt(endOld)} → ${_awFmt(endNew)}`,from:fromIso,to:toIso,mode};
+  }
+  if(mode==='deload'){
+    const di=_awDeloadIdx(p,fromWeek);if(di<0)return {err:'In den nächsten Wochen ist keine Deload-Woche geplant.'};
+    const W=p.weeks[fromWeek],D=p.weeks[di],ref=p.weeks[di+1]||p.weeks[di-1]||W;
+    inAway.forEach(o=>{o.s.travel=true;o.s.equipment=['bodyweight'];o.s.location='home';o.s.durationMin=Math.min(o.s.durationMin||30,20);o.s.intensity='easy';delete o.s.format;delete o.s.savedWorkout;delete o.s.exerciseCount;});
+    if(inAway.filter(o=>o.wi===di).length*2>=Math.max(1,p.weeks[di].sessions.filter(x=>!x.skipped).length)){p.away={from:fromIso,to:toIso,mode};return {p,rows:_awRows(p,today,_awAdd(toIso,7)),info:'Die Reise fällt in die Deload-Woche: unterwegs locker, danach geht es normal weiter',from:fromIso,to:toIso,mode};}
+    W.theme='Reisewoche (Deload)';W.note='Die Reise ersetzt die Deload-Woche: locker bleiben, Erholung zählt.';
+    D.theme=(ref.theme&&!/deload/i.test(ref.theme)?ref.theme:'Aufbau')+' (statt Deload)';D.note='Die Erholung hattest du auf der Reise, hier geht es normal weiter.';
+    D.sessions.forEach((s,i)=>{const r=ref.sessions[i]||ref.sessions[0];if(r){s.intensity=r.intensity||'medium';s.durationMin=Math.max(s.durationMin||30,r.durationMin||30);}delete s.savedWorkout;delete s.exerciseCount;});
+    p.away={from:fromIso,to:toIso,mode};
+    return {p,rows:_awRows(p,today,_awAdd(toIso,7)),info:`Reise wird zur Deload-Woche, Woche ${di+1} wird normale Trainingswoche · Planende bleibt`,from:fromIso,to:toIso,mode};
+  }
   if(mode==='skip'){main.forEach(drop);info=`${main.length===1?'1 Einheit entfällt':main.length+' Einheiten entfallen'}`;}
   if(mode!=='travel')post.forEach(o=>{let d=_awAdd(toIso,1);const wk=o.wi;
     while(_awWeek(p,d)===wk){if(!blocked.has(_awDow(d))&&!p.weeks[wk].sessions.some(s=>s!==o.s&&!s.skipped&&_awDate(p,wk,s.dow)===d)){move(o,d);return;}d=_awAdd(d,1);}
@@ -9684,25 +9710,44 @@ function awayPlan(fromIso,toIso,mode){
   p.away={from:fromIso,to:toIso,mode};
   return {p,rows:_awRows(p,today,_awAdd(toIso,7)),info,from:fromIso,to:toIso,mode};
 }
+function _awDeloadIdx(p,wi){for(let i=wi;i<=Math.min(p.weeks.length-1,wi+2);i++){if(i===wi)continue;if(/deload/i.test(p.weeks[i].theme||''))return i;}return -1;}
+// Empfehlung: kurz → vorziehen, Deload in Sicht → Reise als Deload, lang → Plan verschieben
+function awayRecommend(fromIso,toIso){
+  if(!plan?.weeks?.length||!fromIso||!toIso)return {mode:'pull',why:''};
+  const days=Math.round((new Date(toIso+'T12:00:00')-new Date(fromIso+'T12:00:00'))/864e5)+1;
+  const fw=_awWeek(plan,fromIso);const wk=plan.weeks[fw];
+  const live=wk?wk.sessions.filter(s=>!s.skipped&&!s.done).length:0;
+  const hit=[];plan.weeks.forEach((w,wi)=>w.sessions.forEach(s=>{if(s.done||s.skipped)return;const d=_awDate(plan,wi,s.dow);if(d>=fromIso&&d<=toIso&&d>=todayIso()&&wi<=fw)hit.push(s);}));
+  if(!hit.length)return {mode:'pull',why:''};
+  const pull=awayPlan(fromIso,toIso,'pull');
+  if(days>=7||hit.length>=3||(live&&hit.length>live/2&&pull.err))return _awDeloadIdx(plan,fw)>=0?{mode:'deload',why:'Eine Deload-Woche steht ohnehin an: die Reise übernimmt ihre Rolle.'}:{mode:'shift',why:'Längere Pause: der Plan rückt nach hinten, die Steigerung bleibt erhalten.'};
+  if(_awDeloadIdx(plan,fw)>=0&&pull.err)return {mode:'deload',why:'Eine Deload-Woche steht ohnehin an: die Reise übernimmt ihre Rolle.'};
+  if(pull.err)return {mode:'travel',why:'Vor der Reise ist kein freier Tag mehr.'};
+  return {mode:'pull',why:'Kurze Reise: vorher erledigen reicht, der restliche Plan bleibt unverändert.'};
+}
 function _awRows(p,from,to){const out=[];p.weeks.forEach((w,wi)=>(w.sessions||[]).forEach(s=>{if(s.skipped||s.done)return;const d=_awDate(p,wi,s.dow);if(d>=from&&d<=to)out.push({d,s});}));return out.sort((a,b)=>a.d<b.d?-1:1);}
-let _away={from:null,to:null,mode:'pull'};
+let _away={from:null,to:null,mode:'pull',manual:false};
 function openAway(){
   if(!plan?.weeks?.length){showErr('Kein aktiver Plan.');return;}
   const t=todayIso();
   if(!_away.from||_away.from<t){_away.from=_awAdd(t,1);_away.to=_awAdd(t,4);}
-  renderAway();document.getElementById('modal-away').classList.add('open');
+  _away.manual=false;renderAway();document.getElementById('modal-away').classList.add('open');
 }
-function setAway(k,v){_away[k]=v;if(k==='from'&&_away.to<v)_away.to=v;renderAway();}
+function setAway(k,v){_away[k]=v;if(k==='mode')_away.manual=true;if(k==='from'&&_away.to<v)_away.to=v;renderAway();}
 function renderAway(){
   const el=document.getElementById('away-body');if(!el)return;
-  const modes=[['pull','Vorziehen & zusammenlegen','Einheiten vor der Reise erledigen, bei Bedarf zusammengelegt'],['travel','Unterwegs-Version','Kurz (max. 20 min), ohne Geräte, leise fürs Hotelzimmer'],['skip','Auslassen','Einheiten entfallen, danach geht es normal weiter']];
+  const rec=awayRecommend(_away.from,_away.to);if(!_away.manual)_away.mode=rec.mode;
+  const fw=_awWeek(plan,_away.from||todayIso());const hasDeload=_awDeloadIdx(plan,fw)>=0;
+  const modes=[['pull','Vorziehen & zusammenlegen','Einheiten vor der Reise erledigen, bei Bedarf zusammengelegt'],['travel','Unterwegs-Version','Kurz (max. 20 min), ohne Geräte, leise fürs Hotelzimmer'],
+    ...(hasDeload?[['deload','Reise als Deload-Woche','Locker unterwegs, die geplante Deload-Woche wird normale Trainingswoche']]:[]),
+    ['shift','Plan nach hinten verschieben','Reisewoche einschieben, Steigerung bleibt, Planende später'],['skip','Auslassen','Einheiten entfallen, danach geht es normal weiter']];
   const r=awayPlan(_away.from,_away.to,_away.mode);
   const trip=`<div class="aw-trip">✈︎ Unterwegs ${_awFmt(_away.from)} – ${_awFmt(_away.to)}</div>`;let tripDone=false;
   const rows=(r.rows||[]).map(x=>{const inTrip=x.d>=_away.from&&x.d<=_away.to;let pre='';if(!tripDone&&x.d>=_away.from){tripDone=true;pre=trip;}
     return pre+`<div class="aw-row${inTrip?' trip':''}"><span class="aw-d">${_awFmt(x.d)}</span><span class="aw-f">${_awEsc(focusLabel(x.s.focus))}${x.s.travel?' · unterwegs':''}${x.s.merged?' · zusammengelegt':x.s.split?' · angepasst':''}</span><span class="aw-m">${x.s.durationMin||30} min</span></div>`;}).join('');
   el.innerHTML=`<div style="font-size:13px;color:var(--su);line-height:1.5;margin-bottom:12px">Wann bist du weg?</div>
     <div style="display:flex;gap:8px;margin-bottom:14px"><label class="aw-date">Von<input type="date" value="${_away.from}" min="${todayIso()}" onchange="setAway('from',this.value)"></label><label class="aw-date">Bis<input type="date" value="${_away.to}" min="${_away.from}" onchange="setAway('to',this.value)"></label></div>
-    ${modes.map(([id,t,sub])=>`<button class="aw-opt${_away.mode===id?' on':''}" onclick="setAway('mode','${id}')"><b>${t}</b><span>${sub}</span></button>`).join('')}
+    ${modes.map(([id,t,sub])=>`<button class="aw-opt${_away.mode===id?' on':''}" onclick="setAway('mode','${id}')"><b>${t}${rec.mode===id&&rec.why?' <em class="aw-rec">Empfohlen</em>':''}</b><span>${sub}</span>${rec.mode===id&&rec.why?`<span class="aw-why">${rec.why}</span>`:''}</button>`).join('')}
     <div style="font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--mu);font-weight:700;margin:16px 0 6px">Vorschau</div>
     ${r.err?`<div style="font-size:13px;color:var(--am);line-height:1.5">${_awEsc(r.err)}</div>`:r.none?`<div style="font-size:13px;color:var(--su);line-height:1.5">In diesem Zeitraum ist keine Einheit geplant. Du musst nichts ändern.</div>`:
       `${r.info?`<div style="font-size:13px;color:var(--ac);font-weight:600;margin-bottom:8px">${_awEsc(r.info)}</div>`:''}${rows}${tripDone?'':trip}${rows?'':'<div style="font-size:12px;color:var(--mu)">Keine weiteren Einheiten in diesem Zeitraum.</div>'}`}
@@ -9722,11 +9767,11 @@ function undoAway(){
   try{renderPlanView(getCurrentWeekIdx());}catch(e){}try{updateHome();}catch(e){}showNote('↶ Reiseplanung rückgängig gemacht');
 }
 function awayActive(){return !!(plan?.away&&plan.away.to>=todayIso());}
-function awayCtxTxt(){if(!awayActive())return '';const a=plan.away;const m={pull:'Einheiten wurden vorgezogen/zusammengelegt',travel:'Einheiten laufen als kurze Unterwegs-Version ohne Geräte',skip:'Einheiten entfallen'}[a.mode]||'';
+function awayCtxTxt(){if(!awayActive())return '';const a=plan.away;const m={pull:'Einheiten wurden vorgezogen/zusammengelegt',travel:'Einheiten laufen als kurze Unterwegs-Version ohne Geräte',skip:'Einheiten entfallen',shift:'der Plan wurde nach hinten verschoben',deload:'die Reise ersetzt die Deload-Woche'}[a.mode]||'';
   return ` Der Nutzer ist vom ${_awFmt(a.from)} bis ${_awFmt(a.to)} unterwegs (${m}). Fehlende Workouts in dieser Zeit sind geplant und kein Rückschritt.`;}
 function renderAwayBanner(){const el=document.getElementById('plan-away');if(!el)return;
   if(!awayActive()){el.innerHTML=`<button class="aw-cta" onclick="openAway()">✈︎ Unterwegs? Woche umplanen</button>`;return;}
-  const a=plan.away;el.innerHTML=`<div class="aw-banner"><div><b>✈︎ Unterwegs ${_awFmt(a.from)} – ${_awFmt(a.to)}</b><span>${{pull:'Vorgezogen',travel:'Unterwegs-Version',skip:'Ausgelassen'}[a.mode]||''}</span></div>${plan._awayUndo?`<button onclick="undoAway()">Rückgängig</button>`:''}</div>`;}
+  const a=plan.away;el.innerHTML=`<div class="aw-banner"><div><b>✈︎ Unterwegs ${_awFmt(a.from)} – ${_awFmt(a.to)}</b><span>${{pull:'Vorgezogen',travel:'Unterwegs-Version',skip:'Ausgelassen',shift:'Plan verschoben',deload:'Reise als Deload'}[a.mode]||''}</span></div>${plan._awayUndo?`<button onclick="undoAway()">Rückgängig</button>`:''}</div>`;}
 
 function renderPlanView(wi=0){
   try{renderAwayBanner();}catch(e){}
