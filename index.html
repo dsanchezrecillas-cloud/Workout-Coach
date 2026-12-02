@@ -4184,8 +4184,8 @@ function fgSVG(pat,P,opt={}){
   if(eq)grp();
   if(eq==='kb'||eq==='kb2'){const H=eq==='kb2'?j.hand:j.handR;const E=eq==='kb2'?_V.mul(_V.add(j.elbR,j.elbL),.5):j.elbR;const dF=_V.norm(_V.sub(H,E));
     const c3=_V.add(H,_V.mul(dF,12.5)),c=pr(c3),h=pr(_V.add(H,_V.mul(dF,4.5)));prims.push({d:c[2]+.5,kind:'acc',kb:[c,h]});}
-  if(eq==='kbBoth'){['R','L'].forEach(S=>{const H=j['hand'+S];const dF=_V.norm(_V.sub(H,j['elb'+S]));const c=pr(_V.add(H,_V.mul(dF,10.5))),h=pr(_V.add(H,_V.mul(dF,3.5)));grp();prims.push({d:c[2]+.5,kind:'acc',kb:[c,h],small:1});});}
-  if(eq==='db'||eq==='benchdb'){['R','L'].forEach(S=>{const H=_V.add(j['hand'+S],_V.mul(_V.norm(_V.sub(j['hand'+S],j['elb'+S])),2));const ax=fr.pf;
+  if(eq==='kbBoth'||eq==='kbR'){(eq==='kbR'?['R']:['R','L']).forEach(S=>{const H=j['hand'+S];const dF=[0,-1,0];const c=pr(_V.add(H,_V.mul(dF,10.5))),h=pr(_V.add(H,_V.mul(dF,3.5)));grp();prims.push({d:c[2]+.5,kind:'acc',kb:[c,h],small:1});});}
+  if(eq==='db'||eq==='benchdb'||eq==='dbR'){(eq==='dbR'?['R']:['R','L']).forEach(S=>{const H=_V.add(j['hand'+S],_V.mul(_V.norm(_V.sub(j['hand'+S],j['elb'+S])),2));const ax=fr.pf;
     const a=pr(_V.add(H,_V.mul(ax,-8))),b=pr(_V.add(H,_V.mul(ax,8)));grp();prims.push({d:(a[2]+b[2])/2+.5,kind:'acc',db:[a,b]});});}
   if(eq==='bar'||eq==='barLow'){const H=j.hand;const a=pr(_V.add(H,[0,0,-38])),b=pr(_V.add(H,[0,0,38]));prims.push({d:pr(H)[2]-30,kind:'eq',bar:[a,b]});
     if(eq==='barLow'){[-1,1].forEach(k=>{const t=_V.add(H,[0,0,38*k]);grp();prims.push({d:pr(t)[2],kind:'eq',bar:[pr(t),pr([t[0],0,t[2]])]});});}}
@@ -4304,9 +4304,9 @@ const FG_PAT={
   A:{tor:[20,0],ua:[-84,10],fa:[-90,8],th:[-160,3],sh:[150,2],ft:[160,0]},
   B:{tor:[8,0],ua:[-178,40],fa:[-75,12],th:[-172,3],sh:[140,2],ft:[160,0]},
   cue:['Knie am Boden, Rumpf fest','Brust Richtung Boden'],muscles:{p:['chest','triceps'],s:['shoulders','core']}},
- pike:{label:'Pike Push-up',cam:{yaw:25,pitch:10},anchor:{pt:'hand',y:3},
-  A:{tor:[-50,0],ua:[-128,8],fa:[-128,6],th:[-128,3],sh:[-128,2],ft:[-150,0]},
-  B:{tor:[-62,0],ua:[-178,25],fa:[-95,8],th:[-122,3],sh:[-122,2],ft:[-150,0]},
+ pike:{label:'Pike Push-up',cam:{yaw:12,pitch:8},anchor:{pt:'hand',y:3},level:'toe',levelY:3,
+  A:{tor:[-52,0],ua:[-64,10],fa:[-64,8],th:[-128,3],sh:[-128,2],ft:[-150,0]},
+  B:{tor:[-70,0],ua:[-128,34],fa:[-78,10],th:[-122,3],sh:[-122,2],ft:[-150,0]},
   cue:['Hüfte hoch, umgedrehtes V','Kopf Richtung Boden'],muscles:{p:['shoulders','triceps'],s:['upper_back','core']}},
  plank:{label:'Plank',cam:{yaw:24,pitch:12},anchor:{pt:'elbR',y:5},level:'toe',T:3600,
   A:{tor:[6,0],ua:[-90,10],fa:[0,-4],th:[-174,3],sh:[-174,2],ft:[-100,0]},
@@ -4328,7 +4328,7 @@ const FG_PAT={
   A:{tor:[35,0],ua:[-90,6],fa:[-90,4],th:[-70,6],sh:[-96,4]},
   B:{tor:[35,0],ua:[170,14],fa:[-80,5],th:[-70,6],sh:[-96,4]},
   cue:['Oberkörper vorgeneigt','Zum Bauchnabel ziehen'],muscles:{p:['lats','upper_back'],s:['biceps','lower_back']}},
- invrow:{label:'Tischrudern',equip:'barLow',cam:{yaw:12,pitch:10},anchor:{pt:'hand',y:92},level:'heel',levelY:2,
+ invrow:{label:'Tischrudern',equip:'barLow',cam:{yaw:12,pitch:10},anchor:{pt:'hand',y:108},level:'heel',levelY:2,
   A:{tor:[154,0],ua:[90,8],fa:[90,6],th:[-26,3],sh:[-26,2],ft:[60,0]},
   B:{tor:[168,0],ua:[-140,25],fa:[60,8],th:[-12,3],sh:[-12,2],ft:[75,0]},
   cue:['Arme gestreckt, Körper gerade','Brust zur Stange ziehen'],muscles:{p:['upper_back','lats'],s:['biceps','core']}},
@@ -4427,7 +4427,7 @@ const FG_MAP=[
  [/glute bridge|hip thrust|hüftheben|beckenheben/i,'bridge'],
  [/knie.?(push|liegest)/i,'pushup_knee'],[/pike/i,'pike'],[/shoulder tap/i,'shouldertap'],
  [/push.?up|liegestütz/i,'pushup'],[/mountain climber|bergsteiger/i,'climber'],[/^plank|unterarmstütz|^plank\b/i,'plank'],
- [/inverted row|tischrudern|australian/i,'invrow'],[/renegade|gorilla|einarmig.*rudern|rudern einarmig|one.?arm row/i,'row'],[/langhantelrudern|vorgebeugt.*rudern|bent.?over row/i,'row2'],
+ [/inverted row|tischrudern|australian|niedrige stange|füße am boden/i,'invrow'],[/renegade|gorilla|einarmig.*rudern|rudern einarmig|one.?arm row/i,'row'],[/langhantelrudern|vorgebeugt.*rudern|bent.?over row/i,'row2'],
  [/negativ.*klimm|klimmzug|pull.?up|chin.?up/i,'pullup'],[/hängend.*beinheb|hanging leg|toes.?to.?bar|knee raise/i,'hangraise'],
  [/seitheben|lateral raise/i,'lateral'],[/frontheben|front raise/i,'frontraise'],
  [/schulterdrücken|shoulder press|kurzhantel.*drücken über|double.*press/i,'press2'],[/overhead press|überkopf|bottoms.?up|military|kettlebell press/i,'press'],
@@ -4608,12 +4608,18 @@ function figPatternFor(ex){
   const ms=[...new Set((ex.muscles||[]).flatMap(m=>[].concat(FG_NORM[m]||m)).filter(m=>FG_MN[m]))];
   let muscles=base.muscles;
   if(ms.length){const p=ms.slice(0,2);muscles={p,s:[...new Set([...ms.slice(2),...base.muscles.p,...base.muscles.s])].filter(m=>!p.includes(m)).slice(0,4)};}
-  let equip=base.equip;
-  if(ex.equip==='kettlebell'&&equip==='db')equip='kbBoth';
+  let equip=base.equip;let one=false;
+  const kbName=/kettlebell|\bkb\b/i.test(n),dbName=/kurzhantel|dumbbell/i.test(n);
+  if((ex.equip==='kettlebell'||kbName)&&equip==='db')equip='kbBoth';
+  if(dbName&&(equip==='kbBoth'))equip='db';
+  if(/einarmig|single.?arm|one.?arm|einhändig/i.test(n)&&['lateral','frontraise','curl','press2'].includes(key)){one=true;equip=equip==='kbBoth'?'kbR':equip==='db'?'dbR':equip;}
   if(ex.equip==='dumbbells'&&equip==='benchbb')equip='benchdb';
   if(ex.equip==='barbell'&&(equip==='kb2'||equip==='chest'))equip='bb';
-  const ck=key+'|'+muscles.p.join()+'|'+muscles.s.join()+'|'+(equip||'');
-  if(!_fgCache[ck]){const o=Object.assign({},base,{muscles,equip,key,_ck:ck});delete o._vb;delete o._vbt;_fgCache[ck]=o;}
+  const ck=key+'|'+muscles.p.join()+'|'+muscles.s.join()+'|'+(equip||'')+(one?'|1':'');
+  if(!_fgCache[ck]){const o=Object.assign({},base,{muscles,equip,key,_ck:ck});delete o._vb;delete o._vbt;
+    if(one){o.B=Object.assign({},base.B,{uaL:base.A.uaL||base.A.ua,faL:base.A.faL||base.A.fa,uaR:base.B.uaR||base.B.ua,faR:base.B.faR||base.B.fa});delete o.B.ua;delete o.B.fa;
+      o.A=Object.assign({},base.A,{uaR:base.A.uaR||base.A.ua,faR:base.A.faR||base.A.fa,uaL:base.A.uaL||base.A.ua,faL:base.A.faL||base.A.fa});delete o.A.ua;delete o.A.fa;o.side='R';}
+    _fgCache[ck]=o;}
   return _fgCache[ck];
 }
 const FG_MOVE_RULE=`move: Bewegungsmuster für die Animation, genau einer dieser Keys: ${Object.keys(FG_PAT).filter(k=>!/^s_/.test(k)).join(', ')}. Nur wenn der Bewegungsablauf wirklich passt, sonst "".`;

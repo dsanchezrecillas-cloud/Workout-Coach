@@ -14,6 +14,10 @@ ok(map['Kettlebell Swing']==='swing'&&map['Push-up']==='pushup'&&map['Knie Push-
 ok(map['Klimmzug']==='pullup'&&map['Plank']==='plank'&&map['Russian Twist']==='twist'&&map['Hampelmann']==='jack'&&map['Kurzhantel Curl']==='curl'&&map['Glute Bridge']==='bridge'&&map['Bird Dog']==='birddog'&&map['Rumänisches Kreuzheben']==='deadlift'&&map['Einarmiges Kettlebell-Rudern']==='row','more mappings');
 ok(map['Beinpresse']===null&&map['Latzug']===null,'machines without figure');
 ok(map['Taubenhaltung (Gesäß)']==='s_pigeon','stretch mapped');
+ok(await E(()=>figPatternFor({name:'Ausfallklimmzug (niedrige Stange, Füße am Boden)'}).key==='invrow'),'low-bar pull-up → inverted row');
+ok(await E(()=>{const p=figPatternFor({name:'Einarmiges Kettlebell-Seitheben stehend (10 kg)',equip:'bodyweight'});return p.key==='lateral'&&p.equip==='kbR'&&p.side==='R'&&p.B.uaL[1]<20&&p.B.uaR[1]>80;}),'one-arm KB lateral raise: only right arm, kettlebell');
+ok(await E(()=>figPatternFor({name:'Kettlebell Curl'}).equip==='kbBoth'&&figPatternFor({name:'Kurzhantel Curl'}).equip==='db'),'equipment from name');
+ok(await E(()=>!/NaN/.test(fgSVG(figPatternFor({name:'Einarmiges Kurzhantel-Curl'}),figPatternFor({name:'Einarmiges Kurzhantel-Curl'}).B))),'one-arm variant renders');
 ok(await E(()=>figPatternFor({name:'Irgendwas Neues',move:'squat'}).key==='squat'&&figPatternFor({name:'Irgendwas',move:'quatsch'})===null),'AI move fallback');
 ok(await E(()=>{const e=_cleanEx({name:'x',move:'quatsch'});const f=_cleanEx({name:'y',move:'swing'});return e.move===undefined&&f.move==='swing';}),'cleanEx validates move');
 ok(await E(()=>/move: Bewegungsmuster/.test(FG_MOVE_RULE)&&FG_MOVE_RULE.includes('swing')),'AI rule lists keys');
