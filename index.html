@@ -1616,6 +1616,13 @@ html[data-theme="light"] #timer-wrap.compact{background:rgba(246,243,253,.95)!im
 </div>
 
 <!-- MODAL: Custom confirm (replaces confirm() which fails in iOS PWA) -->
+<div class="modal-ov" id="modal-choice">
+  <div class="modal-box" style="padding:26px 20px 18px">
+    <div id="choice-msg" style="font-size:16px;font-weight:600;color:var(--tx);margin-bottom:6px;line-height:1.4"></div>
+    <div id="choice-sub" style="font-size:13px;color:var(--mu);margin-bottom:18px;line-height:1.5"></div>
+    <div id="choice-btns"></div>
+  </div>
+</div>
 <div class="modal-ov" id="modal-confirm">
   <div class="modal-box" style="padding:28px 20px 22px">
     <div id="confirm-msg" style="font-size:16px;font-weight:600;color:var(--tx);margin-bottom:6px;line-height:1.4"></div>
@@ -3367,7 +3374,7 @@ function openStartSheet(){
   const t=_todayPlanSession();
   const opt=(icon,col,title,sub,fn)=>`<button class="start-opt" onclick="closeModal('modal-start');${fn}"><div class="ic-badge" style="--c:${col}">${ic(icon,18)}</div><div style="flex:1;min-width:0"><b>${title}</b><span class="sub">${sub}</span></div><span style="color:var(--mu)">${ic('arrow',16)}</span></button>`;
   let h='';
-  if(t)h+=opt('play','var(--ac)','Heute geplant: '+focusLabel(t.s.focus),(t.s.durationMin||30)+' min · '+(INT_LABELS[t.s.intensity||'medium']||''),'startPlanSession()');
+  if(t)h+=opt('play','var(--ac)','Heute geplant: '+focusLabel(t.s.focus),(t.s.durationMin||30)+' min · '+(INT_LABELS[t.s.intensity||'medium']||''),'startPlanOrSaved('+t.wi+','+t.si+')');
   h+=opt('chat','var(--ac)','Mit Coach trainieren','Die KI stellt dir ein Workout zusammen','startChat()');
   if(loadMyWorkouts().length)h+=opt('zap','var(--am)','Meine Workouts','Gespeicherte Workouts & Rekorde','openPresetWorkouts()');
   else h+=opt('zap','var(--am)','Fertige Workouts','Direkt loslegen ohne Planung','openPresetWorkouts()');
@@ -3438,7 +3445,7 @@ function updatePlanHome(){
     el.innerHTML=`<div class="hero"><div class="hero-eye"><span>Heute</span><span style="color:var(--mu)">Woche ${t.wi+1} / ${plan.weeks.length}</span></div>
       <div class="hero-title">${focusLabel(s.focus)}</div>
       <div class="hero-meta"><span>${s.durationMin||30} min</span><span class="hero-pill">${INT_LABELS[s.intensity||'medium']||''}</span>${s.format&&s.format!=='sets'&&FORMAT_DE[s.format]?`<span class="hero-pill" style="background:rgba(var(--orRGB),.16);color:var(--or);cursor:pointer" onclick="showFmtInfo('${s.format}',event)">${FORMAT_DE[s.format]}</span>`:''}${s.autoDeload?'<span class="hero-pill" style="background:rgba(var(--amRGB),.15);color:var(--am)">Erholungswoche</span>':''}</div>
-      <button class="hero-go" onclick="startPlanSession()">${ic('play',18)}Training starten</button>
+      <button class="hero-go" onclick="startPlanOrSaved(${t.wi},${t.si})">${ic('play',18)}Training starten</button>
       <div class="hero-row">${sec('calendar','Plan ansehen','showPlan()')}${sec('plus','Etwas anderes','openStartSheet()')}</div></div>`;
     return;
   }
@@ -9398,8 +9405,24 @@ function markSessDone(wi,si,done){
   savePlan();renderPlanView(currentViewWeek);updatePlanHome();_refreshPlanCalendarIfActive();
 }
 
-function startSessAt(wi,si){
+// Plan-Einheit starten: bei gespeichertem Workout fragen, ob es genutzt oder neu erstellt wird
+async function startPlanOrSaved(wi,si){
+  if(wi==null){const t=_todayPlanSession()||(pendingPlanSession&&{wi:pendingPlanSession.wi,si:pendingPlanSession.si});if(!t){startPlanSession();return;}wi=t.wi;si=t.si;}
   const sess=plan?.weeks[wi]?.sessions[si];if(!sess)return;pendingPlanSession={wi,si};
+  const sw=sess.savedWorkout;
+  if(!sw?.exercises?.length){startPlanSession();return;}
+  const n=sw.exercises.length,min=(typeof estimateWorkoutMinutes==='function'?estimateWorkoutMinutes(sw.exercises,sw.warmup||[]):0)||sess.durationMin||30;
+  const ch=await appChoice('Gespeichertes Workout nutzen?',`Für diese Einheit ist ein Workout gespeichert: ${n} Übungen, ca. ${min} min.`,[{label:'Gespeichertes starten',val:'saved',primary:true},{label:'Neu erstellen',val:'new'}]);
+  if(ch==='saved')startSessAt(wi,si,true);else if(ch==='new')startPlanSession();
+}
+function appChoice(msg,sub,opts){return new Promise(res=>{const m=document.getElementById('modal-choice');
+  document.getElementById('choice-msg').textContent=msg;document.getElementById('choice-sub').textContent=sub||'';
+  window._choiceRes=v=>{m.classList.remove('open');window._choiceRes=null;res(v);};
+  document.getElementById('choice-btns').innerHTML=opts.map((o,i)=>`<button onclick="_choiceRes&&_choiceRes('${o.val}')" class="btn${o.primary?' btn-ac':''}" style="width:100%;margin-top:${i?8:0}px">${o.label}</button>`).join('')+`<button onclick="_choiceRes&&_choiceRes(null)" style="width:100%;margin-top:10px;background:none;border:none;color:var(--mu);font:600 13px var(--f);padding:8px">Abbrechen</button>`;
+  m.classList.add('open');});}
+function startSessAt(wi,si,useSaved){
+  const sess=plan?.weeks[wi]?.sessions[si];if(!sess)return;pendingPlanSession={wi,si};
+  if(!useSaved&&sess.savedWorkout?.exercises?.length){startPlanOrSaved(wi,si);return;}
   if(sess.savedWorkout?.exercises?.length){curExercises=[...sess.savedWorkout.exercises];wuExercises=[...(sess.savedWorkout.warmup||[])];curSetup={muscles:[...new Set(curExercises.flatMap(e=>e.muscles||[]))],durationMin:sess.durationMin||30};showReview();return;}
   startPlanSession();
 }
