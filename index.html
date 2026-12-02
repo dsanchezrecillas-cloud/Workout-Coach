@@ -3631,20 +3631,19 @@ function _storyCanvas(entry,opt){
   y+=feed?62:78;
   const title=(e.stretch?'Dehn-Session':(mainMuscles(e.muscles,3).join(' · ')||'Workout'))+(e.amrap?'  ·  AMRAP '+(e.capMin||'')+' Min':'');
   x.fillStyle='#b8afd6';x.font=`600 ${feed?38:42}px ${F}`;x.fillText(title,M,y);
-  // Kennzahlen
-  const kg=_shareKg(e),vol=workoutVolume(e),nEx=(e.exercises||[]).filter(z=>!z.warmup).length;
-  const stats=[[min+'','Minuten'],e.stretch?[nEx+'','Dehnungen']:e.amrap?[(e.amrapRounds||0)+'','Runden']:[vol+'','Wdh']];
-  if(kg>0)stats.push([kg>=1000?(kg/1000).toFixed(1).replace('.',',')+' t':kg+' kg','bewegt']);else stats.push([nEx+'','Übungen']);
-  if(rpeV)stats.push([rpeV+'/10','RPE']);
+  // Kennzahlen: nur Übungen + Intensität (Zeit/Wdh weggelassen, die Uhr misst ohnehin anders)
+  const nEx=(e.exercises||[]).filter(z=>!z.warmup).length;
+  const iw=v=>v<=3?'Leicht':v<=5?'Moderat':v<=7?'Fordernd':v<=9?'Hart':'Maximal';
+  const stats=[[nEx+'',e.stretch?'Dehnungen':'Übungen']];if(rpeV)stats.push([iw(rpeV),'Intensität · RPE '+rpeV+'/10']);
   y+=feed?40:56;const cw=(W-2*M-(stats.length-1)*22)/stats.length,ch=feed?128:150;
   stats.forEach(([v,l],i)=>{const cx=M+i*(cw+22);x.fillStyle='rgba(255,255,255,.07)';x.beginPath();x.roundRect?x.roundRect(cx,y,cw,ch,26):x.rect(cx,y,cw,ch);x.fill();
-    x.fillStyle='#ffffff';let fs=feed?54:62;x.font=`800 ${fs}px ${F}`;while(x.measureText(v).width>cw-40&&fs>30){fs-=4;x.font=`800 ${fs}px ${F}`;}x.fillText(v,cx+26,y+(feed?70:82));
-    x.fillStyle='#8a7fb0';x.font=`600 ${feed?24:27}px ${F}`;x.fillText(l.toUpperCase(),cx+26,y+(feed?106:124));});
-  y+=ch+(feed?40:70);
+    x.fillStyle='#ffffff';let fs=feed?58:66;x.font=`800 ${fs}px ${F}`;while(x.measureText(v).width>cw-40&&fs>30){fs-=4;x.font=`800 ${fs}px ${F}`;}x.fillText(v,cx+28,y+(feed?72:84));
+    x.fillStyle='#8a7fb0';x.font=`600 ${feed?24:27}px ${F}`;x.fillText(l.toUpperCase(),cx+28,y+(feed?106:124));});
+  y+=ch+(feed?50:90);
   // Muskelkarte
   const {p,s:sec}=_shareRegions(e);const col=e.stretch?['#38bdf8','#1f6a8c']:['#a78bfa','#6d55b8'];
   const fill=r=>p.has(r)?col[0]:sec.has(r)?col[1]:null;
-  const fh=feed?380:620,fw=fh*100/205,gap=feed?70:90;const fx=(W-2*fw-gap)/2;
+  const fh=feed?560:900,fw=fh*100/205,gap=feed?90:110;const fx=(W-2*fw-gap)/2;
   _drawMuscleFig(x,'front',fx,y,fh,fill);_drawMuscleFig(x,'back',fx+fw+gap,y,fh,fill);
   x.fillStyle='#8a7fb0';x.font=`600 ${feed?24:28}px ${F}`;x.textAlign='center';x.fillText('VORNE',fx+fw/2,y+fh+(feed?34:44));x.fillText('HINTEN',fx+fw+gap+fw/2,y+fh+(feed?34:44));x.textAlign='left';
   // Legende
@@ -3652,11 +3651,6 @@ function _storyCanvas(entry,opt){
   y+=fh+(feed?86:96);
   if(names.length){x.font=`600 ${feed?28:32}px ${F}`;let line='',lines=[];names.forEach(n=>{const t=line?line+'  ·  '+n:n;if(x.measureText(t).width>W-2*M){lines.push(line);line=n;}else line=t;});if(line)lines.push(line);
     x.fillStyle=col[0];lines.slice(0,2).forEach((l,i)=>{x.textAlign='center';x.fillText(l,W/2,y+i*(feed?40:46));});x.textAlign='left';y+=Math.min(2,lines.length)*(feed?40:46)+(feed?36:40);}
-  // Übungen
-  const list=_exTotals(e).slice(0,feed?3:6);
-  list.forEach(r=>{if(y>H-(feed?90:150))return;x.fillStyle='#ece9f5';x.font=`600 ${feed?36:42}px ${F}`;let n=r.name;while(x.measureText(n).width>650&&n.length>4)n=n.slice(0,-2);if(n!==r.name)n+='…';x.fillText(n,M,y);
-    x.fillStyle='#a78bfa';x.font=`700 ${feed?36:42}px ${F}`;x.textAlign='right';x.fillText(r.txt,W-M,y);x.textAlign='left';
-    x.fillStyle='rgba(255,255,255,.08)';x.fillRect(M,y+(feed?22:28),W-2*M,2);y+=feed?66:86;});
   x.fillStyle='#5f5585';x.font=`600 28px ${F}`;x.textAlign='center';x.fillText('trainiert mit Smart Gains',W/2,H-(feed?44:90));x.textAlign='left';
   return c;
 }

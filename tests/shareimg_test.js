@@ -9,7 +9,7 @@ const w={id:1,date:'2026-12-02T07:30:00',durationMin:35,rpe:7,muscles:['chest','
 await E(w=>{log.push(w);},w);
 const r=await E(()=>{const e=log[log.length-1];const out={kg:_shareKg(e),reg:[..._shareRegions(e).p]};
   for(const f of ['story','feed']){const c=_storyCanvas(e,{fmt:f});out[f]=[c.width,c.height,c.toDataURL('image/png')];}return out;});
-ok(r.kg===16*38,'kg moved = reps × weight ('+r.kg+')');
+ok(r.kg===16*38,'kg helper ('+r.kg+')');
 ok(r.reg.includes('chest')&&r.reg.includes('lats'),'muscle regions collected');
 ok(r.story[0]===1080&&r.story[1]===1920&&r.feed[1]===1350,'both formats');
 for(const f of ['story','feed'])fs.writeFileSync(path.join(__TMP,'share_'+f+'.png'),Buffer.from(r[f][2].split(',')[1],'base64'));
