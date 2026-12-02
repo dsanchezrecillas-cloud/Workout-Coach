@@ -2616,9 +2616,42 @@ function renderJournal(){
       <div style="font-size:13px;color:var(--tx);line-height:1.55">${(e.text||'').replace(/</g,'&lt;')}</div>
       ${e.ai?`<div style="font-size:12px;color:var(--ac);margin-top:7px;padding-top:7px;border-top:1px solid var(--br);line-height:1.55">🧠 ${e.ai.replace(/</g,'&lt;')}</div>`:''}
       ${e.planPause&&!e.planApplied&&e.date===todayIso()&&plan?`<button onclick="applyJournalPause(${e.ts},${e.planPause})" class="btn" style="margin-top:9px;padding:11px;border:1.5px solid rgba(var(--amRGB),.40);color:var(--am);font-size:12px;text-transform:none">📅 Plan anpassen: ${e.planPause} Tag${e.planPause>1?'e':''} pausieren, Sessions verschieben</button>`:''}
-      ${e.planShift&&!e.planApplied&&e.date===todayIso()&&plan?`<button onclick="applyJournalShift(${e.ts},${e.planShift})" class="btn" style="margin-top:9px;padding:11px;border:1.5px solid rgba(var(--acRGB),.40);color:var(--ac);font-size:12px;text-transform:none">📅 Heutiges Training auf ${e.planShift===1?'morgen':'den nächsten freien Tag'} verschieben</button>`:''}
-      ${e.planApplied?`<div style="font-size:11px;color:var(--co);margin-top:7px">✓ ${e.planShiftTo?'Training verschoben auf '+e.planShiftTo:'Plan angepasst ('+e.planPause+' Tag'+(e.planPause>1?'e':'')+' Pause)'}</div>`:''}
+      ${e.planShift&&!e.planApplied&&e.date===todayIso()&&plan&&!_journalShiftBlocked()?`<button onclick="applyJournalShift(${e.ts},${e.planShift})" class="btn" style="margin-top:9px;padding:11px;border:1.5px solid rgba(var(--acRGB),.40);color:var(--ac);font-size:12px;text-transform:none">📅 Heutiges Training auf ${e.planShift===1?'morgen':'den nächsten freien Tag'} verschieben</button>`:''}
+      ${e.adjust&&!e.planApplied&&e.date===todayIso()&&plan&&_todayPlanSession()?_journalAdjustBtns(e):''}
+      ${e.planApplied?`<div style="font-size:11px;color:var(--co);margin-top:7px">✓ ${e.adjustTxt?e.adjustTxt:e.planShiftTo?'Training verschoben auf '+e.planShiftTo:'Plan angepasst ('+e.planPause+' Tag'+(e.planPause>1?'e':'')+' Pause)'}</div>`:''}
     </div>`).join('')||'<div style="text-align:center;padding:26px 0;color:var(--mu);font-size:13px">Noch keine Einträge.</div>';
+}
+// Verschieben ist gesperrt, wenn kürzlich schon verschoben wurde oder eine Reise ansteht
+function _journalShiftBlocked(){
+  const t=todayIso(),y=_awAdd(t,-1);
+  if(loadJournal().some(e=>(e.date===t||e.date===y)&&e.planShiftTo))return 'Das Training wurde gestern/heute bereits verschoben — kein weiteres Aufschieben.';
+  if(plan?.away&&plan.away.to>=t&&plan.away.from<=_awAdd(t,3))return 'Eine Reise steht an, die Woche ist schon eng geplant.';
+  const _t=_todayPlanSession();if(_t){const wk=plan.weeks[_t.wi];const left=wk.sessions.filter(s=>!s.done&&!s.skipped&&_awDate(plan,_t.wi,s.dow)>=t).length;const daysLeft=7-((new Date(t+'T12:00:00').getDay()+6)%7);if(left>=daysLeft-1)return 'In dieser Woche sind kaum noch freie Tage.';}
+  return '';
+}
+function _journalAdjustBtns(e){const a=e.adjust;const names=a.muscles.map(m=>MUSCLE_DE[m]||m).join(', ');
+  const b=(kind,txt,col)=>`<button onclick="applyJournalAdjust(${e.ts},'${kind}')" class="btn" style="margin-top:8px;padding:11px;border:1.5px solid rgba(var(--${col}RGB),.40);color:var(--${col});font-size:12px;text-transform:none">${txt}</button>`;
+  return b('light','🎚 Etwas leichter + gezielt aufwärmen ('+names+')','ac')+b('warmup','🔥 Nur gezielter aufwärmen','co')+(a.avoid?b('avoid','🎯 Heute ohne '+names+' trainieren','am'):'');}
+function applyJournalAdjust(ts,kind){
+  const _t=_todayPlanSession();if(!_t){showErr('Heute ist keine offene Session im Plan.');return;}
+  const j=loadJournal();const e=j.find(x=>x.ts===ts);if(!e?.adjust)return;
+  const s=plan.weeks[_t.wi].sessions[_t.si];const ms=e.adjust.muscles;const names=ms.map(m=>MUSCLE_DE[m]||m).join(', ');let txt='';
+  if(kind==='avoid'){
+    const sore=new Set(ms.flatMap(m=>m==='arms'?['arms','biceps','triceps']:m==='legs'?['legs','quads','hams','calves']:[m]));
+    const fresh=freshFocusFor(sore,s.origFocus||s.focus);if(!fresh){showErr('Ohne diese Muskeln bleibt zu wenig übrig — nimm lieber „leichter“.');return;}
+    if(!s.origFocus)s.origFocus=s.focus;s.focus=fresh.focus;s.refocused=true;s.avoidMuscles=[...sore];
+    if(s.autoCount!==false){const rec=recommendExercises(s.durationMin||30,s.focus,plan?.goal,s.intensity);s.exerciseCount=rec.count;}
+    delete s.savedWorkout;txt='Heute ohne '+names+': '+focusLabel(s.focus);
+  }else{
+    s.soreDate=todayIso();s.soreWarmup=ms;
+    if(kind==='light'){const L=['easy','medium','hard'];const i=L.indexOf(s.intensity||'medium');if(!s.origIntensity)s.origIntensity=s.intensity||'medium';s.intensity=L[Math.max(0,i-1)];s.soreLighter=true;txt='Heute etwas leichter, gezieltes Aufwärmen für '+names;}
+    else{s.soreLighter=false;txt='Gezieltes Aufwärmen für '+names;}
+    delete s.savedWorkout;
+  }
+  savePlan();e.planApplied=true;e.adjustTxt=txt;safeSet('coach_journal',JSON.stringify(j.slice(-100)));
+  try{localStorage.removeItem('coach_cache');}catch(x){}
+  renderJournal();try{updatePlanHome();}catch(x){}try{updateHome();}catch(x){}
+  showNote('✓ '+txt);
 }
 async function applyJournalShift(ts,days){
   if(!plan?.weeks?.length)return;
@@ -2723,7 +2756,10 @@ async function saveJournalEntry(){
   if(loadKey()){
     try{
       const prof=profileTxt();
-      const prevJournal=loadJournal().slice(-6,-1).map(e=>e.date+': "'+e.text+'"').join('\n')||'keine';
+      const prevJournal=loadJournal().slice(-6,-1).map(e=>e.date+': "'+e.text+'"'+(e.planShiftTo?' [Training wurde daraufhin verschoben]':'')).join('\n')||'keine';
+      const _ts=_todayPlanSession();
+      const sessCtx=_ts?`HEUTIGE PLAN-EINHEIT: ${focusLabel(_ts.s.focus)} (${_ts.s.durationMin||30} min) — belastet hauptsächlich: ${(focusMuscleGroups(_ts.s.focus)||[]).map(m=>MUSCLE_DE[m]||m).join(', ')||'Ganzkörper'}. Nur diese Muskeln zählen als „heute betroffen“.`:'Heute ist keine Plan-Einheit offen.';
+      const shiftBlock=_journalShiftBlocked();
       const raw=await callAPI([{role:'user',content:`Du bist Trainingswissenschaftler und persönlicher Coach.${prof?' Nutzer-Profil: '+prof+'.':''}
 
 Letzte Trainings (neueste zuerst):
@@ -2733,6 +2769,7 @@ Frühere Tagebucheinträge:
 ${prevJournal}
 
 STATUS HEUTE: ${typeof todayStatusTxt==='function'?todayStatusTxt():'-'}
+${sessCtx}${shiftBlock?'\nVERSCHIEBEN NICHT MÖGLICH: '+shiftBlock:''}
 
 Heutiger Eintrag: "${txt}"
 
@@ -2743,16 +2780,21 @@ WICHTIGE REGELN — deine Antwort darf dem Eintrag nicht widersprechen:
 - Muskelkater in EINER Region -> andere Muskelgruppe trainieren ist ok.
 - Muskelkater ÜBERALL / in allen Muskelgruppen -> NICHT "andere Muskelgruppe" empfehlen (es gibt keine freie). Stattdessen: bei abklingendem, leichtem Kater lockeres Training mit reduzierter Intensität ODER aktive Erholung (Spaziergang, lockeres Dehnen); bei starkem Kater 1 Tag warten.
 - Unterscheide Muskelkater (normal, Training ok) von Schmerz (Gelenk, stechend -> schonen, ggf. Pause).
-- Keine Floskeln, keine Standard-Ratschläge, die nicht zur Situation passen.${plan?'\n- Der Nutzer hat einen aktiven Trainingsplan. Wenn der Eintrag eine Trainingspause rechtfertigt (Krankheit, akuter Schmerz), gib planPause an: Anzahl der Pausentage (1-7). Muskelkater allein rechtfertigt KEINE planPause.\n- Wenn du empfiehlst, das HEUTIGE Training zu verschieben (z.B. starker Muskelkater, sehr schlechter Schlaf) und laut STATUS HEUTE eine Session offen ist, gib planShift:1 an (Tage). Dann bekommt der Nutzer einen Bestätigungs-Button und deine Empfehlung wird direkt umsetzbar. Nicht beides gleichzeitig setzen.\n- Sonst planPause:null und planShift:null.':''}
+- LEICHTER / abklingender Muskelkater ist KEIN Grund zum Verschieben: Training findet statt, ggf. etwas leichter und gezielt aufgewärmt. Sag das klar.
+- Prüfe, ob die verkaterten Muskeln wirklich zur HEUTIGEN PLAN-EINHEIT gehören (siehe oben). Betrifft der Kater andere Muskeln, ist das Training uneingeschränkt ok.
+- Keine Floskeln, keine Standard-Ratschläge, die nicht zur Situation passen.${plan?'\n- Der Nutzer hat einen aktiven Trainingsplan. Wenn der Eintrag eine Trainingspause rechtfertigt (Krankheit, akuter Schmerz), gib planPause an: Anzahl der Pausentage (1-7). Muskelkater allein rechtfertigt KEINE planPause.\n- Bei Muskelkater in Muskeln der heutigen Einheit: gib adjust an. adjust.muscles = betroffene Muskeln der heutigen Einheit als Keys aus [chest, back, shoulders, arms, legs, glutes, core]. adjust.lighter = true, wenn eine Stufe leichter sinnvoll ist (leichter bis mittlerer Kater). adjust.avoid = true nur bei deutlichem Kater (Bewegung eingeschränkt), dann wird die Einheit ohne diese Muskeln aufgebaut. Der Nutzer bekommt dafür Buttons.\n- planShift:1 (heutiges Training auf morgen) NUR bei starkem Kater in fast allen Muskeln der Einheit, Krankheitsgefühl oder sehr schlechtem Schlaf — und nie, wenn oben VERSCHIEBEN NICHT MÖGLICH steht. Nicht mit planPause kombinieren.\n- Sonst planPause:null, planShift:null, adjust:null.':''}
 
-NUR JSON: {"message":"...","planPause":null,"planShift":null}`}],400);
+NUR JSON: {"message":"...","planPause":null,"planShift":null,"adjust":null}`}],500);
       const p=extractJSON(raw);const obj=Array.isArray(p)?p[0]:p;const msg=obj?.message;
       if(msg){
         entry.ai=msg;
         const pd=parseInt(obj?.planPause);
         if(plan&&pd>=1&&pd<=14)entry.planPause=pd;
         const sh=parseInt(obj?.planShift);
-        if(plan&&!entry.planPause&&sh>=1&&sh<=3)entry.planShift=sh;
+        if(plan&&!entry.planPause&&sh>=1&&sh<=3&&!_journalShiftBlocked())entry.planShift=sh;
+        const ad=obj?.adjust;const _okM=['chest','back','shoulders','arms','legs','glutes','core'];
+        if(plan&&_todayPlanSession()&&ad&&typeof ad==='object'){const ms=(Array.isArray(ad.muscles)?ad.muscles:[]).map(m=>String(m).toLowerCase()).filter(m=>_okM.includes(m));
+          if(ms.length)entry.adjust={muscles:[...new Set(ms)],lighter:ad.lighter!==false,avoid:!!ad.avoid};}
         safeSet('coach_journal',JSON.stringify(j.slice(-100)));
         renderJournal();
       }
@@ -9042,6 +9084,9 @@ function startPlanSession(){
   const avoidTxt=(sess.refocused&&sess.avoidMuscles?.length)
     ? ` WICHTIG — UMGESTELLTE SESSION: Der Nutzer hat Muskelkater in ${sess.avoidMuscles.map(m=>MUSCLE_DE_SHORT[m]||MUSCLE_DE[m]||m).join(', ')}. Diese Muskelgruppen KOMPLETT meiden, auch als Hilfsmuskulatur wo möglich. Baue das Workout ausschließlich um erholte Bereiche.`
     : '';
+  const soreTxt=(sess.soreDate===todayIso()&&sess.soreWarmup?.length)
+    ? ` HEUTE ANGEPASST (leichter Muskelkater in ${sess.soreWarmup.map(m=>MUSCLE_DE[m]||m).join(', ')}): Erweitere das Aufwärmen gezielt für diese Muskeln — 2–3 zusätzliche dynamische Übungen bzw. leichte Rampensätze genau dieser Bewegungsmuster.${sess.soreLighter?' Intensität eine Stufe leichter: 1–2 Wiederholungen mehr Reserve, etwas weniger Last bei Übungen für diese Muskeln.':''} Die Einheit selbst bleibt wie geplant.`
+    : '';
   const coolTxt=plan.cooldown
     ? ` COOLDOWN: Hänge am Ende 3-4 statische Dehnübungen an (30-45s halten, type "hold", sets 1, cooldown:true) — gezielt für die trainierten Muskelgruppen. Diese zählen NICHT zu den ${count} Hauptübungen.`
     : '';
@@ -9064,7 +9109,7 @@ function startPlanSession(){
   const weekNote=week.note?` Wochenziel: ${week.note}`:'';
   const goalTxt=GOALS.find(g=>g.id===(plan.goal||'fitness'))?.label||'Fitness';
   const summary=`${sess.focus}, ${sess.durationMin||30} Minuten${_kneeTag()}, Intensität: ${INT_LABELS[sess.intensity||'medium']}, Equipment: ${equip}, genau ${count} Hauptübungen.
-PLANKONTEXT — Ziel des Plans: ${goalTxt}. ${phase}${weekNote} ${doseTxt}${locTxt}${avoidTxt}${coolTxt}${ssHint}${historyDigest(sess.focus)}`;
+PLANKONTEXT — Ziel des Plans: ${goalTxt}. ${phase}${weekNote} ${doseTxt}${locTxt}${avoidTxt}${soreTxt}${coolTxt}${ssHint}${historyDigest(sess.focus)}`;
   if(!navigator.onLine&&!window._genExtra){buildOfflineWorkout(sess,count);return;}
   generateWorkout(summary);
 }
