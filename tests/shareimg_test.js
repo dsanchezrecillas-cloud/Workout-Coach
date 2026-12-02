@@ -1,0 +1,22 @@
+const __APP=require('path').resolve(__dirname,'..','index.html');const __URL='file://'+__APP;const __TMP=require('os').tmpdir();
+const {chromium}=require('playwright');const fs=require('fs'),path=require('path');
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:390,height:844}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.addInitScript(()=>{localStorage.setItem('coach_tour_done','1');localStorage.setItem('coach_tips_off','1');});
+await p.goto(__URL);await p.waitForTimeout(500);
+const E=(f,a)=>p.evaluate(f,a);const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)errs.push(m)};
+const w={id:1,date:'2026-12-02T07:30:00',durationMin:35,rpe:7,muscles:['chest','back','shoulders'],exercises:[{name:'Push-up',type:'reps',reps:10,sets:3,muscles:['chest','triceps']},{name:'Einarmiges Kettlebell-Rudern',type:'reps',reps:10,sets:3,muscles:['back','biceps'],trackWeight:true,bilateral:true},{name:'Plank',type:'hold',duration:40,sets:2,muscles:['core']}],
+ repLog:{'1_0_s1':12,'1_0_s2':10,'1_0_s3':9,'1_1_s1_L':10,'1_1_s1_R':10,'1_1_s1_w':16,'1_1_s2_L':9,'1_1_s2_R':9,'1_1_s2_w':16,'1_2_s1_sec':40}};
+await E(w=>{log.push(w);},w);
+const r=await E(()=>{const e=log[log.length-1];const out={kg:_shareKg(e),reg:[..._shareRegions(e).p]};
+  for(const f of ['story','feed']){const c=_storyCanvas(e,{fmt:f});out[f]=[c.width,c.height,c.toDataURL('image/png')];}return out;});
+ok(r.kg===16*38,'kg moved = reps × weight ('+r.kg+')');
+ok(r.reg.includes('chest')&&r.reg.includes('lats'),'muscle regions collected');
+ok(r.story[0]===1080&&r.story[1]===1920&&r.feed[1]===1350,'both formats');
+for(const f of ['story','feed'])fs.writeFileSync(path.join(__TMP,'share_'+f+'.png'),Buffer.from(r[f][2].split(',')[1],'base64'));
+await E(()=>{show('s-history');});await p.waitForTimeout(300);
+ok(await E(()=>!!document.querySelector('#hist-list button[aria-label="Als Bild teilen"]')),'share button in history');
+await E(()=>{document.querySelector('#hist-list button[aria-label="Als Bild teilen"]').click();});await p.waitForTimeout(100);
+ok(await E(()=>document.getElementById('modal-choice').classList.contains('open')&&/4:5/.test(document.getElementById('choice-btns').textContent)),'format choice');
+await E(()=>_choiceRes('feed'));await p.waitForTimeout(500);
+ok(await E(()=>!!document.querySelector('.modal-ov.open img[src^="blob:"]')),'fallback preview (no share sheet in test browser)');
+console.log(errs.length?'ERRORS: '+errs.join(' | '):'ALL OK');await b.close();})();
