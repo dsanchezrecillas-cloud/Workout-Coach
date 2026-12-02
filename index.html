@@ -2734,6 +2734,23 @@ NUR JSON: {"message":"...","planPause":null,"planShift":null}`}],400);
   }
 }
 
+// Coach-Tipps: Thema rotiert, letzte Tipps werden mitgegeben, damit sie sich nicht wiederholen
+const TIP_TOPICS=[
+  ['technik','Technik: ein konkreter Ausführungshinweis zu einer Übung aus dem letzten oder nächsten Workout (Übung beim Namen nennen)'],
+  ['ernaehrung','Ernährung: konkret auf heute bezogen (Trainingstag/Ruhetag, Timing), passend zur Ernährungsform'],
+  ['mobilitaet','Mobilität: eine kurze Dehnung/Mobilisation für die zuletzt belastete Region (Region nennen)'],
+  ['schlaf','Schlaf & Regeneration: eine konkrete Abend- oder Erholungsroutine'],
+  ['alltag','Bewegung im Alltag: Schritte, Treppen, Spaziergang, Sitzpausen'],
+  ['gewohnheit','Gewohnheit & Motivation: Planung, Routine, kleines Ziel für diese Woche'],
+  ['atmung','Atmung & Spannung: Atemrhythmus oder Rumpfspannung bei einer konkreten Übung'],
+];
+function _tipHist(){try{const h=JSON.parse(localStorage.getItem('coach_tip_hist')||'[]');return Array.isArray(h)?h:[];}catch(e){return [];}}
+function nextTipTopic(){const h=_tipHist(),last=h.length?h[h.length-1].topic:null;const i=TIP_TOPICS.findIndex(t=>t[0]===last);return TIP_TOPICS[(i+1)%TIP_TOPICS.length];}
+function rememberTip(topic,tip){if(!tip)return;const h=_tipHist();h.push({d:todayIso(),topic,tip:String(tip).slice(0,160)});try{localStorage.setItem('coach_tip_hist',JSON.stringify(h.slice(-10)));}catch(e){}}
+function tipPromptTxt(topic){const h=_tipHist().slice(-10);
+  return `\n\nTIPP-THEMA für "tip": ${topic[1]}. Der tip bezieht sich auf etwas Konkretes aus den Daten oben (Übung, Region, geplante Einheit oder heutiger Status). Allgemeinplätze wie "achte auf genug Protein" oder "trink genug Wasser" sind verboten.`+
+    (h.length?`\nBisherige Tipps — inhaltlich NICHT wiederholen, auch nicht umformuliert:\n${h.map(x=>'- '+x.tip).join('\n')}`:'');}
+
 async function fetchCoach(force){
   if(!loadKey()||log.length<1)return;
   // Cache: key on date + time-block + workout count + plan progress
@@ -2760,8 +2777,9 @@ async function fetchCoach(force){
     var raw='';
     const h=new Date().getHours(),timeOfDay=h<12?'Morgen':h<18?'Mittag':'Abend';
     const profCtx=profileTxt();
+    const _tt=nextTipTopic();
     const planCtx=plan?`Aktiver Plan: ${plan.title||''}, ${planNotStarted()?'startet am '+plan.startDate+' (noch nicht begonnen)':'Woche '+(getCurrentWeekIdx()+1)+'/'+plan.weeks.length}, ${plan.weeks.flatMap(w=>w.sessions).filter(s=>s.done).length} Sessions abgeschlossen.`:'Kein aktiver Trainingsplan.';
-    /*COACH*/raw=await callAPI([{role:'user',content:`Heute ist ${todayIso()}, ${timeOfDay}. Du bist Trainingswissenschaftler und persönlicher Coach.${profCtx?'\n\nNutzer-Profil: '+profCtx:''}\n\nAktiver Trainingsplan: ${planCtx}\n\nSTATUS HEUTE: ${todayStatusTxt()}\n\nTrainingsverlauf (neueste zuerst):\n${histTxt()}${journalCtx()?'\n\nTagebuch des Nutzers (neueste Einträge): '+journalCtx():''}\n\nGib eine kurze, persönliche Empfehlung für heute. Wende diese Regeln an: Letztes RPE >=9 -> heute leicht oder Pause. Gleiche Muskelgruppe vor <48h trainiert -> andere Muskelgruppe oder Erholung. 3+ Trainingstage in Folge -> Pausentag empfehlen. Mehr als 5 Tage Pause -> sanfter Wiedereinstieg, nicht ueberkompensieren. Notizen und Tagebucheinträge zu Schmerzen, Schlafmangel oder Stress ernst nehmen und die Empfehlung daran anpassen (Schmerz -> betroffene Region schonen; schlechter Schlaf -> Intensität runter). Wenn laut STATUS HEUTE bereits trainiert wurde: NICHT zu einem weiteren Workout raten, sondern Erholung/Ernährung/Ausblick. Ist heute ein geplanter Trainingstag und noch offen, beziehe dich darauf. Ernährungstipps MÜSSEN zur angegebenen Ernährungsform passen (bei vegetarisch keine Fleisch-/Fischempfehlung, bei vegan zusätzlich keine Milch/Ei). Ohne Angabe zur Ernährung keine spezifischen Lebensmittel-Empfehlungen. Sei konkret, keine Floskeln. LÄNGE: message MAXIMAL 2 kurze Sätze (zusammen unter 30 Wörtern). tip MAXIMAL 1 Satz unter 15 Wörtern. Keine Wiederholungen, keine Einleitungen wie 'dein Körper sendet ein Signal'.\n\nNUR JSON: {"message":"2-3 persönliche Sätze DE","tip":"1 konkreter Tipp DE"}`}],900);
+    /*COACH*/raw=await callAPI([{role:'user',content:`Heute ist ${todayIso()}, ${timeOfDay}. Du bist Trainingswissenschaftler und persönlicher Coach.${profCtx?'\n\nNutzer-Profil: '+profCtx:''}\n\nAktiver Trainingsplan: ${planCtx}\n\nSTATUS HEUTE: ${todayStatusTxt()}\n\nTrainingsverlauf (neueste zuerst):\n${histTxt()}${journalCtx()?'\n\nTagebuch des Nutzers (neueste Einträge): '+journalCtx():''}\n\nGib eine kurze, persönliche Empfehlung für heute. Wende diese Regeln an: Letztes RPE >=9 -> heute leicht oder Pause. Gleiche Muskelgruppe vor <48h trainiert -> andere Muskelgruppe oder Erholung. 3+ Trainingstage in Folge -> Pausentag empfehlen. Mehr als 5 Tage Pause -> sanfter Wiedereinstieg, nicht ueberkompensieren. Notizen und Tagebucheinträge zu Schmerzen, Schlafmangel oder Stress ernst nehmen und die Empfehlung daran anpassen (Schmerz -> betroffene Region schonen; schlechter Schlaf -> Intensität runter). Wenn laut STATUS HEUTE bereits trainiert wurde: NICHT zu einem weiteren Workout raten, sondern Erholung/Ernährung/Ausblick. Ist heute ein geplanter Trainingstag und noch offen, beziehe dich darauf. Ernährungstipps MÜSSEN zur angegebenen Ernährungsform passen (bei vegetarisch keine Fleisch-/Fischempfehlung, bei vegan zusätzlich keine Milch/Ei). Ohne Angabe zur Ernährung keine spezifischen Lebensmittel-Empfehlungen. Sei konkret, keine Floskeln. LÄNGE: message MAXIMAL 2 kurze Sätze (zusammen unter 30 Wörtern). tip MAXIMAL 1 Satz unter 15 Wörtern. Keine Wiederholungen, keine Einleitungen wie 'dein Körper sendet ein Signal'.${tipPromptTxt(_tt)}\n\nNUR JSON: {"message":"2-3 persönliche Sätze DE","tip":"1 konkreter Tipp DE"}`}],900);
     let obj;
     try{const s=extractJSON(raw);obj=Array.isArray(s)?s[0]:s;}catch(pe){obj=null;}
     if(!obj||!obj.message){
@@ -2772,6 +2790,7 @@ async function fetchCoach(force){
     }
     document.getElementById('c-text').textContent=obj.message||'—';
     setCoachTip(obj.tip);
+    rememberTip(_tt[0],obj.tip);
     document.getElementById('coach-card').style.borderColor='rgba(var(--acRGB),.35)';
     // Cache result
     try{localStorage.setItem('coach_cache',JSON.stringify({key:cacheKey,message:obj.message,tip:obj.tip}));}catch{}
