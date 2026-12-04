@@ -80,6 +80,7 @@ button:active:not(:disabled){transform:scale(.96)}
 .drop-above{box-shadow:0 -3px 0 0 var(--ac)}
 .drop-below{box-shadow:0 3px 0 0 var(--ac)}
 .drag-handle:active{cursor:grabbing;color:var(--ac)}
+body.is-dragging{user-select:none;-webkit-user-select:none;overscroll-behavior:none}
 .chip.ac{border-color:var(--ac);background:rgba(var(--acRGB),.12);color:var(--ac);font-weight:600}
 .chip.co{border-color:var(--co);background:rgba(var(--coRGB),.1);color:var(--co);font-weight:600}
 .chip.am{border-color:var(--am);background:rgba(var(--amRGB),.1);color:var(--am);font-weight:600}
@@ -6105,7 +6106,7 @@ function showReview(){
     return`${groupStart?`<div class="ss-label">${ic('link',14)}Supersatz · im Wechsel</div>`:''}
   <div class="card rev-card${window._revOpen===i?' open':''}${inGroup?' in-ss':''}" id="rev-${i}" data-revi="${i}" style="${border}">
     <div style="display:flex;align-items:center;gap:8px">
-      <div class="drag-handle" onpointerdown="dragExStart(event,${i})" aria-label="Übung verschieben" style="width:22px;align-self:stretch;display:flex;align-items:center;justify-content:center;color:var(--mu);font-size:15px;flex-shrink:0;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none">⠿</div>
+      <div class="drag-handle" onpointerdown="dragExStart(event,${i})" aria-label="Übung verschieben" style="width:34px;margin-left:-8px;align-self:stretch;display:flex;align-items:center;justify-content:center;color:var(--mu);font-size:15px;flex-shrink:0;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none">⠿</div>
       <button onclick="openInfoModal(curExercises[${i}])" style="width:34px;height:34px;border-radius:8px;background:rgba(var(--acRGB),.13);border:1px solid rgba(var(--acRGB),.20);font-size:13px;color:var(--ac);flex-shrink:0">${ex.icon||'ℹ'}</button>
       <div style="flex:1;min-width:0">
         <div style="font-size:13px;font-weight:600;color:var(--tx)">${ex.name}${ex.bilateral?' ↔':''}${_prefMark(ex.name)}</div>
@@ -6810,51 +6811,53 @@ function smartSortExercises(){
 }
 
 // ─── Drag to reorder (review list) ───────────────────────────────────────────
+// Ziel wird aus den Kartenmitten berechnet (robust beim Hochziehen), Seite scrollt am Rand
+// automatisch weiter, auch wenn der Finger stillhält.
 let _drag=null;
+function _dragCards(){return [...document.querySelectorAll('[data-revi]')].filter(c=>c.offsetParent!==null);}
 function dragExStart(e,idx){
   e.preventDefault();
   const card=document.getElementById('rev-'+idx);if(!card)return;
-  try{e.target.setPointerCapture(e.pointerId);}catch{}
-  _drag={idx,target:idx,startY:e.clientY,card,h:card.offsetHeight};
-  card.classList.add('dragging');
+  try{e.currentTarget.setPointerCapture(e.pointerId);}catch{}
+  _drag={idx,target:idx,startY:e.clientY,y:e.clientY,sy:window.scrollY,card,raf:0};
+  card.classList.add('dragging');document.body.classList.add('is-dragging');
   document.addEventListener('pointermove',dragExMove,{passive:false});
   document.addEventListener('pointerup',dragExEnd);
   document.addEventListener('pointercancel',dragExEnd);
   if(navigator.vibrate)try{navigator.vibrate(10);}catch{}
+  const loop=()=>{if(!_drag)return;const vh=window.innerHeight,y=_drag.y;let v=0;
+    if(y<110)v=-Math.ceil((110-y)/8);else if(y>vh-110)v=Math.ceil((y-(vh-110))/8);
+    if(v){window.scrollBy(0,v);_dragUpdate();}_drag.raf=requestAnimationFrame(loop);};
+  _drag.raf=requestAnimationFrame(loop);
 }
-function dragExMove(e){
-  if(!_drag)return;e.preventDefault();
-  const dy=e.clientY-_drag.startY;
-  _drag.card.style.transform=`translateY(${dy}px) scale(1.02)`;
-  // Find card under pointer (dragged card has pointer-events:none via .dragging)
-  const el=document.elementFromPoint(e.clientX,e.clientY);
-  const over=el&&el.closest?el.closest('[data-revi]'):null;
+function _dragUpdate(){
+  if(!_drag)return;const d=_drag;
+  const dy=d.y-d.startY+(window.scrollY-d.sy);
+  d.card.style.transform=`translateY(${dy}px) scale(1.02)`;
+  const others=_dragCards().filter(c=>c!==d.card);
+  let t=0;others.forEach(c=>{const r=c.getBoundingClientRect();if(r.top+r.height/2<d.y)t++;});
+  d.target=t;
   document.querySelectorAll('.drop-above,.drop-below').forEach(x=>x.classList.remove('drop-above','drop-below'));
-  if(over&&over!==_drag.card){
-    const oi=+over.dataset.revi;
-    const r=over.getBoundingClientRect();
-    const below=e.clientY>r.top+r.height/2;
-    _drag.target=below?(oi>_drag.idx?oi:oi+1):(oi<_drag.idx?oi:oi-1<0?0:oi);
-    over.classList.add(below?'drop-below':'drop-above');
-  }else{_drag.target=_drag.idx;}
-  // Auto-scroll near screen edges
-  const vh=window.innerHeight;
-  if(e.clientY<90)window.scrollBy(0,-9);else if(e.clientY>vh-90)window.scrollBy(0,9);
+  if(t!==d.idx){if(t<others.length)others[t].classList.add('drop-above');else if(others.length)others[others.length-1].classList.add('drop-below');}
 }
+function dragExMove(e){if(!_drag)return;e.preventDefault();_drag.y=e.clientY;_dragUpdate();}
 function dragExEnd(){
   if(!_drag)return;
+  cancelAnimationFrame(_drag.raf);
   document.removeEventListener('pointermove',dragExMove);
   document.removeEventListener('pointerup',dragExEnd);
   document.removeEventListener('pointercancel',dragExEnd);
   document.querySelectorAll('.drop-above,.drop-below').forEach(x=>x.classList.remove('drop-above','drop-below'));
+  document.body.classList.remove('is-dragging');
   const{idx,target,card}=_drag;_drag=null;
   card.classList.remove('dragging');card.style.transform='';
-  let to=Math.max(0,Math.min(curExercises.length-1,target));
+  const to=Math.max(0,Math.min(curExercises.length-1,target));
   if(to===idx)return;
   const[moved]=curExercises.splice(idx,1);
   curExercises.splice(to,0,moved);
   sanitizeGroups();
   showReview();
+  if(navigator.vibrate)try{navigator.vibrate(8);}catch{}
 }
 // Dissolve superset membership that is no longer adjacent after a reorder
 function sanitizeGroups(){
@@ -6885,7 +6888,7 @@ function _updateRevCard(i){
 
 function _revCardHTML(ex,i){
   return `<div style="display:flex;align-items:center;gap:8px">
-      <div class="drag-handle" onpointerdown="dragExStart(event,${i})" aria-label="Übung verschieben" style="width:22px;align-self:stretch;display:flex;align-items:center;justify-content:center;color:var(--mu);font-size:15px;flex-shrink:0;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none">⠿</div>
+      <div class="drag-handle" onpointerdown="dragExStart(event,${i})" aria-label="Übung verschieben" style="width:34px;margin-left:-8px;align-self:stretch;display:flex;align-items:center;justify-content:center;color:var(--mu);font-size:15px;flex-shrink:0;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none">⠿</div>
       <button onclick="openInfoModal(curExercises[${i}])" style="width:34px;height:34px;border-radius:8px;background:rgba(var(--acRGB),.13);border:1px solid rgba(var(--acRGB),.20);font-size:13px;color:var(--ac);flex-shrink:0">${ex.icon||'ℹ'}</button>
       <div style="flex:1;min-width:0">
         <div style="font-size:13px;font-weight:600;color:var(--tx)">${ex.name}${ex.bilateral?' ↔':''}${_prefMark(ex.name)}</div>
