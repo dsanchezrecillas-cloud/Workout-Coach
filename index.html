@@ -5900,6 +5900,7 @@ Bekannte Dehnübungen als Orientierung: ${STRETCH_LIB.slice(0,14).map(e=>e.name)
 async function generateWorkout(summaryOverride){
   if(!window._keepUndo){_revUndo=[];}window._keepUndo=false;
   const _fromReview=!!window._genFromReview;window._genFromReview=false;
+  const _forSess=_fromReview?(curSetup&&curSetup.fromSess||null):(window._genForSess||null);window._genForSess=null;
   const _extraTxt=window._genExtra?'\n\n'+window._genExtra:'';window._genExtra=null;
   show('s-gen');document.getElementById('gen-text').textContent='Workout wird erstellt';
   const summary=summaryOverride||chatCtx.summary||'Ganzkörper, 30 Minuten, Körpergewicht, mittlere Intensität';
@@ -6028,6 +6029,7 @@ WANN Supersatz: antagonistische Paare (Drücken+Ziehen, Quads+Hamstrings) — sp
     curExercises=exArr.filter(e=>!e.warmup);wuExercises=exArr.filter(e=>e.warmup);
     if(!curExercises.length)throw new Error('Keine Hauptübungen');
     curSetup={muscles:[...new Set(curExercises.flatMap(e=>e.muscles||[]))],durationMin:Math.round((wuExercises.length*35+curExercises.length*60)/60)};
+    if(_forSess)curSetup.fromSess=_forSess;
     try{_applyPlanFormat();}catch(e){}
     try{if(window._lastBriefing){_setBriefing(window._lastBriefing);window._lastBriefing=null;}}catch(e){}
     // Reserve hint carries over when the summary flagged an easy/deload session
@@ -8719,6 +8721,7 @@ function startPlanSession(){
   const summary=`${sess.focus}, ${sess.durationMin||30} Minuten${_kneeTag()}, Intensität: ${INT_LABELS[sess.intensity||'medium']}, Equipment: ${equip}, genau ${count} Hauptübungen.
 PLANKONTEXT — Ziel des Plans: ${goalTxt}. ${phase}${weekNote} ${doseTxt}${locTxt}${avoidTxt}${soreTxt}${coolTxt}${ssHint}${historyDigest(sess.focus)}`;
   if(!navigator.onLine&&!window._genExtra){buildOfflineWorkout(sess,count);return;}
+  window._genForSess=pendingPlanSession?{wi:pendingPlanSession.wi,si:pendingPlanSession.si}:null;
   generateWorkout(summary);
 }
 function onDurSlider(which){
@@ -10101,7 +10104,14 @@ function openSaveForLater(template){if(!plan?.weeks?.length){showErr('Kein aktiv
   const todayDow=new Date().getDay();
   const wk=plan.weeks[wi];
   const todaySi=wk.sessions.findIndex(s=>s.dow===todayDow&&!s.done);
-  let html=`<div class="card" style="margin-bottom:14px;border-color:rgba(var(--acRGB),.35);background:linear-gradient(135deg,rgba(var(--acRGB),.09),var(--card))">
+  const fs=!template&&curSetup&&curSetup.fromSess;const fsS=fs&&plan.weeks[fs.wi]?.sessions[fs.si];
+  let html='';
+  if(fsS&&!fsS.done){const d=(()=>{try{return _awFmt(_awDate(plan,fs.wi,fsS.dow));}catch(e){return DAYS[fsS.dow];}})();
+    html+=`<div class="card" style="margin-bottom:14px;border-color:rgba(var(--coRGB),.4);background:linear-gradient(135deg,rgba(var(--coRGB),.09),var(--card))">
+    <div style="font-size:10px;color:var(--co);letter-spacing:.08em;text-transform:uppercase;font-weight:700;margin-bottom:8px">Für diese Plan-Einheit erstellt</div>
+    <div style="font-size:13px;color:var(--su);margin-bottom:10px"><b style="color:var(--tx)">${d} · ${focusLabel(fsS.focus)}</b><br>Workout dort speichern und am Tag ohne neue Generierung starten.</div>
+    <button onclick="attachWorkoutToSession(${fs.wi},${fs.si},false)" class="btn btn-ac" style="padding:12px;font-size:13px;text-transform:none">✓ Für ${d.split(' ')[0]} speichern</button></div>`;}
+  if(!(fsS&&!fsS.done&&fs.wi===wi&&fs.si===todaySi))html+=`<div class="card" style="margin-bottom:14px;border-color:rgba(var(--acRGB),.35);background:linear-gradient(135deg,rgba(var(--acRGB),.09),var(--card))">
     <div style="font-size:10px;color:var(--ac);letter-spacing:.08em;text-transform:uppercase;font-weight:700;margin-bottom:8px">📅 Heute</div>
     ${todaySi>=0
       ?`<div style="font-size:13px;color:var(--su);margin-bottom:10px">Für heute ist "<b style="color:var(--tx)">${wk.sessions[todaySi].focus}</b>" offen. Dieses Workout dafür verwenden?</div><button onclick="attachWorkoutToSession(${wi},${todaySi},${!!template})" class="btn btn-ac" style="padding:12px;font-size:13px;text-transform:none">✓ Für heute einplanen</button>`
@@ -10650,8 +10660,8 @@ function renderAddExList(query){
     const already=existing.has(ex.name.toLowerCase());
     return`<div style="display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:11px;border:1px solid ${already?'var(--co)':'var(--br)'};background:${already?'rgba(var(--coRGB),.10)':'var(--card)'};opacity:${already?'.7':'1'}">
       <div style="width:34px;height:34px;border-radius:9px;background:rgba(var(--acRGB),.13);border:1px solid rgba(var(--acRGB),.17);display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--ac);flex-shrink:0">${ex.stretch?'🧘':getExIcon(ex.name)}</div>
-      <div style="flex:1;min-width:0">
-        <div style="font-size:13px;font-weight:600;color:var(--tx)">${ex.name}${ex.bilateral?' ↔':''}${_prefMark(ex.name)}</div>
+      <div style="flex:1;min-width:0;cursor:pointer" role="button" aria-label="Details zu ${ex.name}" onclick="openInfoModal(${JSON.stringify(ex).replace(/"/g,'&quot;')})">
+        <div style="font-size:13px;font-weight:600;color:var(--tx)">${ex.name}${ex.bilateral?' ↔':''}${_prefMark(ex.name)} <span style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;border:1px solid var(--br);font-size:10px;color:var(--mu);vertical-align:1px">i</span></div>
         <div style="font-size:11px;color:var(--mu)">${ex.stretch?'Dehnung · ':''}${(ex.muscles||[]).map(m=>MUSCLE_DE[m]||m).join(', ')}</div>
       </div>
       ${already
