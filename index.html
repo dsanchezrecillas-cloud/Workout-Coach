@@ -905,6 +905,7 @@ html[data-theme="light"] #timer-wrap.compact{background:rgba(246,243,253,.95)!im
   <button id="amrap-round-btn" onclick="amrapRoundDone()" style="display:none;width:100%;padding:17px;border-radius:14px;background:linear-gradient(135deg,#059669,#34d399);color:#fff;font-size:17px;font-weight:800;font-family:var(--f);letter-spacing:.02em;margin-bottom:8px;box-shadow:0 3px 14px rgba(var(--coRGB),.3)">✓ Runde geschafft</button>
   <div id="t-tools" style="display:flex;gap:8px;margin-bottom:12px">
     <button id="add-ex-live" onclick="addExerciseDuringWorkout()" style="flex:1;padding:10px;border-radius:10px;background:var(--up);border:1px dashed var(--br);color:var(--mu);font-size:12px;font-weight:600;font-family:var(--f)">＋ Übung</button>
+    <button id="addset-btn" onclick="toggleExtraSet()" style="display:none;flex:1;padding:10px;border-radius:10px;background:rgba(var(--coRGB),.1);border:1px dashed rgba(var(--coRGB),.45);color:var(--co);font-size:12px;font-weight:700;font-family:var(--f)">+ Satz</button>
     <button id="ease-live" onclick="toggleLiveEase()" style="flex:1;padding:10px;border-radius:10px;background:var(--up);border:1px dashed var(--br);color:var(--mu);font-size:12px;font-weight:600;font-family:var(--f)">Leichter</button>
   </div>
   <div style="display:flex;gap:8px;margin-bottom:7px">
@@ -6994,7 +6995,7 @@ function startWorkout(){
   try{_applyFormat();_applyRememberedWeights();}catch(e){console.error(e);}
   // Classic circuit: rounds replace sets — each exercise once per round
   if(curSetup.trainingMode==='circuit'&&!_isNewFmt()&&!curSetup.capMin){const mx=Math.max(1,...curExercises.filter(e=>!e.warmup).map(e=>e.sets||1));if(!curSetup.rounds)curSetup.rounds=mx;curExercises.forEach(e=>{if(!e.warmup)e.sets=1;});}
-  initTimer();_tHist=[];
+  initTimer();_tHist=[];_xHist=[];
   // AMRAP round-mode: a self-contained flow — run the circuit freely, tap
   // "Runde geschafft" to count a round, the clock runs in real time until the cap.
   if(_amrapRoundMode()){startAmrapRounds();return;}
@@ -7532,6 +7533,7 @@ function updateTimer(){
     skipExBtn.style.display=isActive&&tStatus!=='done'?'flex':'none';
     skipExBtn.style.opacity='1';
     // Change label based on phase
+    {const xb=document.getElementById('addset-btn');if(xb){const inf=_extraSetInfo();xb.style.display=inf?'block':'none';if(inf)xb.textContent=inf.undo?(inf.kind==='round'?'− Runde':'− Satz'):(inf.kind==='round'?'+ Runde':'+ Satz');}}
     {const bb=document.getElementById('back-btn');if(bb)bb.style.display=(_tHist.some(x=>x.tStatus==='work'||x.tStatus==='ready')&&tStatus!=='idle'&&tStatus!=='done')?'block':'none';}
     if(tStatus==='rest'||tStatus==='round_rest')skipExBtn.innerHTML='⏭ Pause überspringen';
     else skipExBtn.innerHTML='Übung überspringen';
@@ -7723,6 +7725,39 @@ function _seStep(key,d,i){
 }
 // ↶ Back: every top-level step remembers the state it left, so a mis-tap can be undone
 let _tHist=[];
+// ─── Zusatzsatz / Zusatzrunde während des Trainings ─────────────────────────
+// Erscheint im letzten Satz einer Übung (bei Supersätzen: in der letzten Runde der Gruppe)
+// bzw. in der letzten Zirkelrunde. Solange der Zusatz noch nicht begonnen hat, lässt er sich zurücknehmen.
+let _xHist=[];
+function _extraSetInfo(){
+  if(isWU||!(tStatus==='work'||tStatus==='rest'||tStatus==='ready'))return null;
+  const f=_fmt();
+  if(f==='sets'){const gr=_groupRange(tIdx);const base=gr?gr.start:tIdx;const ex=curExercises[base];if(!ex)return null;
+    const total=ex.sets||1;const last=_xHist[_xHist.length-1];
+    if(last&&last.kind==='set'&&last.base===base&&tSet<=last.prev)return {kind:'set',undo:true,base,gr};
+    return tSet>=total?{kind:'set',undo:false,base,gr}:null;}
+  if(f==='rounds'&&!curSetup.capMin){const total=curSetup.rounds||1;const last=_xHist[_xHist.length-1];
+    if(last&&last.kind==='round'&&tRound<=last.prev)return {kind:'round',undo:true};
+    return tRound>=total?{kind:'round',undo:false}:null;}
+  return null;
+}
+function toggleExtraSet(){
+  const inf=_extraSetInfo();if(!inf)return;
+  if(inf.undo){const x=_xHist.pop();
+    if(x.kind==='set'){x.idxs.forEach((i,k)=>{const e=curExercises[i];if(e){e.sets=x.prevSets[k];e.extraSets=Math.max(0,(e.extraSets||1)-1);if(!e.extraSets)delete e.extraSets;}});showNote('− Zusatzsatz entfernt');}
+    else{curSetup.rounds=x.prev;showNote('− Zusatzrunde entfernt');}
+  }else if(inf.kind==='set'){
+    const idxs=inf.gr?Array.from({length:inf.gr.end-inf.gr.start+1},(_,k)=>inf.gr.start+k):[tIdx];
+    const prevSets=idxs.map(i=>curExercises[i].sets||1);
+    idxs.forEach((i,k)=>{const e=curExercises[i];e.sets=prevSets[k]+1;e.extraSets=(e.extraSets||0)+1;});
+    _xHist.push({kind:'set',base:inf.base,idxs,prevSets,prev:prevSets[0]});
+    showNote('+1 Satz'+(inf.gr?' für den Supersatz':': '+(curExercises[tIdx].name||''))+' · jetzt '+(prevSets[0]+1)+' Sätze');
+  }else{
+    const prev=curSetup.rounds||1;curSetup.rounds=prev+1;curSetup.extraRounds=(curSetup.extraRounds||0)+1;_xHist.push({kind:'round',prev});
+    showNote('+1 Runde · jetzt '+(prev+1)+' Runden');
+  }
+  try{renderExList();}catch(e){}updateTimer();
+}
 function _snapT(){return {tStatus,tIdx,tSet,tRound,isWU,tLeft,es:window._emomSide||1,hs:window._holdSide||1};}
 function _pushT(){if(tStatus==='idle'||tStatus==='done')return;_tHist.push(_snapT());if(_tHist.length>60)_tHist.shift();}
 function stepBack(){
