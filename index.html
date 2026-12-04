@@ -3368,6 +3368,19 @@ function navGo(id){
   else if(id==='s-history')showHistory();
   else show(id);
 }
+// Früher landete „Für heute einplanen“ auf einer ausgelassenen (z.B. Reise-)Einheit
+// und war damit unsichtbar. Solche Einheiten wieder aktivieren.
+function reviveSavedSkipped(){
+  if(!plan?.weeks?.length)return 0;const today=todayIso();const lim=_awAdd(today,-2);let n=0;
+  plan.weeks.forEach((wk,wi)=>(wk.sessions||[]).forEach(s=>{
+    if(!s.skipped||s.done||!s.savedWorkout?.exercises?.length)return;
+    if(!(s.savedWorkout.savedAt>=lim))return;
+    let d;try{d=_ymd(sessionDate(wi,s));}catch(e){return;}if(d<today)return;
+    delete s.skipped;delete s.awaySkip;
+    const ms=[...new Set(s.savedWorkout.exercises.flatMap(e=>e.muscles||[]))];if(ms.length)s.focus=mainMuscles(ms,3).join(', ');
+    n++;}));
+  if(n)savePlan();return n;
+}
 function _todayPlanSession(){
   if(!plan?.weeks?.length)return null;
   const today=_ymd(new Date());
@@ -4568,7 +4581,7 @@ let _revUndo=[];
 function _revSnap(){return JSON.parse(JSON.stringify({ex:curExercises,wu:wuExercises,setup:curSetup}));}
 function _syncRevUndo(){const b=document.getElementById('rev-undo');if(b)b.style.display=_revUndo.length?'flex':'none';}
 function revUndo(){const s=_revUndo.pop();if(!s)return;curExercises=s.ex;wuExercises=s.wu;curSetup=s.setup;showReview();showNote('Vorherige Version wiederhergestellt');}
-function _revListTxt(){return curExercises.filter(e=>!e.warmup).map(e=>`${e.name} — ${e.sets||1}×${(e.type||'reps')==='reps'?(e.reps||10)+' Wdh':(e.duration||40)+'s'}`).join('; ');}
+function _revListTxt(){return curExercises.filter(e=>!e.warmup).map(e=>`${e.name} — ${e.sets||1}×${(e.type||'reps')==='reps'?_repsTxt(e):(e.duration||40)+'s'}`).join('; ');}
 function _revRun(extra){
   _revUndo.push(_revSnap());if(_revUndo.length>5)_revUndo.shift();
   window._genExtra=extra;window._keepUndo=true;window._genFromReview=true;
@@ -5124,7 +5137,7 @@ async function analyzeWorkout(){
   const btn=el?.querySelector('.brief-btn');if(btn){btn.disabled=true;btn.textContent='Analysiere …';}
   try{
     const f=_fmt();
-    const list=curExercises.filter(e=>!e.warmup).map(e=>`${e.name} — ${e.sets||1}×${(e.type||'reps')==='reps'?(e.reps||10)+' Wdh'+(e.bilateral?' (gesamt beide Seiten)':''):(e.duration||40)+' s'}${e.rest?', Pause '+e.rest+' s':''}${e.group?', Supersatz '+e.group:''}${e.defaultWeight?', '+e.defaultWeight+' kg':''}`).join('\n');
+    const list=curExercises.filter(e=>!e.warmup).map(e=>`${e.name} — ${e.sets||1}×${(e.type||'reps')==='reps'?(e.bilateral?Math.max(1,Math.round((e.reps||10)/2))+' Wdh JE SEITE (einseitig)':(e.reps||10)+' Wdh'):(e.duration||40)+' s'}${e.rest?', Pause '+e.rest+' s':''}${e.group?', Supersatz '+e.group:''}${e.defaultWeight?', '+e.defaultWeight+' kg':''}`).join('\n');
     const fmtTxt=f==='sets'?'klassische Sätze':FORMAT_DE[f]+(f==='amrap'?' '+curSetup.capMin+' Min':f==='emom'?' '+(curSetup.emomMin||12)+' Min':f==='rounds'?' '+(curSetup.rounds||3)+' Runden':f==='complex'?' '+(curSetup.complexRounds||4)+' Runden':f==='ladder'?' '+_ladderArr().join('-'):'');
     const prompt=`Analysiere dieses Workout als erfahrener Coach.
 FORMAT: ${fmtTxt}. Geplante Dauer: ${curSetup.durationMin||'?'} min.
@@ -6135,11 +6148,11 @@ function showReview(){
       <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px">
         <span style="font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;letter-spacing:.06em;flex-shrink:0">Sätze</span>
         ${[1,2,3,4,5].map(n=>`<button onclick="setExSets(${i},${n})" style="width:32px;height:28px;border-radius:7px;border:1.5px solid ${(ex.sets||1)===n?'var(--ac)':'var(--br)'};background:${(ex.sets||1)===n?'rgba(var(--acRGB),.15)':'var(--up)'};color:${(ex.sets||1)===n?'var(--ac)':'var(--mu)'};font-size:12px;font-weight:600;font-family:var(--f)">${n}</button>`).join('')}
-        <span style="font-size:11px;color:var(--mu);margin-left:2px">${(ex.sets||1)>1?`= ${(ex.sets||1)} × ${ex.type==='reps'?(ex.reps||10)+' Wdh':(ex.duration||40)+'s'}`:'(1 Satz)'}</span>
+        <span style="font-size:11px;color:var(--mu);margin-left:2px">${(ex.sets||1)>1?`= ${(ex.sets||1)} × ${ex.type==='reps'?_repsTxt(ex):(ex.duration||40)+'s'}`:'(1 Satz)'}</span>
         <button onclick="toggleExWeight(${i})" style="margin-left:auto;padding:4px 9px;border-radius:7px;border:1.5px solid ${ex.trackWeight?'var(--ac)':'var(--br)'};background:${ex.trackWeight?'rgba(var(--acRGB),.14)':'var(--up)'};color:${ex.trackWeight?'var(--ac)':'var(--mu)'};font-size:11px;font-weight:600;font-family:var(--f)">${ex.trackWeight?'Gewicht an':'Gewicht'}</button>
       </div>
       <div style="display:flex;gap:8px;align-items:center">
-        ${ex.type==='reps'?`<span style="font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;width:30px">Wdh</span><button onclick="adjEx(${i},'reps',-1)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">−</button><span id="dur-val-${i}" style="font-size:13px;font-weight:600;color:var(--tx);min-width:30px;text-align:center">${ex.reps||10}</span><button onclick="adjEx(${i},'reps',1)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">+</button>`:`<span style="font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;width:30px">Sek</span><button onclick="adjEx(${i},'duration',-5)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">−</button><span id="dur-val-${i}" style="font-size:13px;font-weight:600;color:var(--tx);min-width:34px;text-align:center">${ex.duration}s</span><button onclick="adjEx(${i},'duration',5)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">+</button>`}
+        ${ex.type==='reps'?`<span style="font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;width:30px;line-height:1.1">Wdh${ex.bilateral?'<br>/Seite':''}</span><button onclick="adjEx(${i},'reps',-1)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">−</button><span id="dur-val-${i}" style="font-size:13px;font-weight:600;color:var(--tx);min-width:30px;text-align:center">${_repsShown(ex)}</span><button onclick="adjEx(${i},'reps',1)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">+</button>`:`<span style="font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;width:30px">Sek</span><button onclick="adjEx(${i},'duration',-5)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">−</button><span id="dur-val-${i}" style="font-size:13px;font-weight:600;color:var(--tx);min-width:34px;text-align:center">${ex.duration}s</span><button onclick="adjEx(${i},'duration',5)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">+</button>`}
         <span style="font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;margin-left:4px;width:38px">Pause</span>
         <button onclick="adjEx(${i},'rest',-5)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">−</button>
         <span id="rest-val-${i}" style="font-size:13px;font-weight:600;color:var(--tx);min-width:34px;text-align:center">${ex.rest||20}s</span>
@@ -6186,7 +6199,7 @@ function progressionFor(ex){
     const pl=w.exercises[i];
     if(pl._rpe!==undefined)efforts.push(pl._rpe);
     if((pl.type||'time')==='reps'){
-      const planned=(pl.sets||1)*(pl.reps||10)*(pl.bilateral?2:1);
+      const planned=(pl.sets||1)*(pl.reps||10);
       let got=0;Object.entries(w.repLog||{}).forEach(([key,v])=>{const p=parseRepKey(key);if(p&&p.ex===i)got+=v||0;});
       hits.push(planned>0&&got>=planned);
     }else{
@@ -6200,7 +6213,7 @@ function progressionFor(ex){
     return {hold:true,label:'erst konsolidieren'};
   }
   return(ex.type||'time')==='reps'
-    ?{field:'reps',delta:2,label:'+2 Wdh',need:NEED}
+    ?(ex.bilateral?{field:'reps',delta:2,label:'+1 Wdh je Seite',need:NEED}:{field:'reps',delta:2,label:'+2 Wdh',need:NEED})
     :{field:'duration',delta:5,label:'+5s',need:NEED};
 }
 function applyProgression(i){
@@ -6871,7 +6884,11 @@ function sanitizeGroups(){
   const counts={};curExercises.forEach(e=>{if(e.group)counts[e.group]=(counts[e.group]||0)+1;});
   curExercises.forEach(e=>{if(e.group&&counts[e.group]<2)e.group=null;});
 }
-function adjEx(idx,field,delta){if(!curExercises[idx])return;const ex=curExercises[idx];if(field==='reps'){ex.reps=Math.max(1,Math.min(100,(ex.reps||10)+delta));const el=document.getElementById(`dur-val-${idx}`);if(el)el.textContent=ex.reps;}else if(field==='duration'){ex.duration=Math.min(300,Math.max(10,(ex.duration||40)+delta));const el=document.getElementById(`dur-val-${idx}`);if(el)el.textContent=ex.duration+'s';}else if(field==='rest'){ex.rest=Math.min(120,Math.max(5,(ex.rest||20)+delta));const el=document.getElementById(`rest-val-${idx}`);if(el)el.textContent=ex.rest+'s';}}
+// Wdh-Ziel wird intern als Gesamtzahl (L+R) gespeichert; angezeigt wird bei
+// einseitigen Übungen immer der Wert je Seite.
+function _repsShown(ex){const r=ex.reps||10;return ex.bilateral?Math.max(1,Math.round(r/2)):r;}
+function _repsTxt(ex){return _repsShown(ex)+(ex.bilateral?' je Seite':' Wdh');}
+function adjEx(idx,field,delta){if(!curExercises[idx])return;const ex=curExercises[idx];if(field==='reps'){const k=ex.bilateral?2:1;ex.reps=Math.max(k,Math.min(100*k,(ex.reps||10)+delta*k));if(ex.bilateral)ex.reps=Math.round(ex.reps/2)*2;const el=document.getElementById(`dur-val-${idx}`);if(el)el.textContent=_repsShown(ex);const sm=document.querySelector(`#rev-${idx} .rev-sum span`);if(sm)sm.textContent=_revSummary(ex);}else if(field==='duration'){ex.duration=Math.min(300,Math.max(10,(ex.duration||40)+delta));const el=document.getElementById(`dur-val-${idx}`);if(el)el.textContent=ex.duration+'s';}else if(field==='rest'){ex.rest=Math.min(120,Math.max(5,(ex.rest||20)+delta));const el=document.getElementById(`rest-val-${idx}`);if(el)el.textContent=ex.rest+'s';}}
 
 
 function _updateRevCard(i){
@@ -6916,11 +6933,11 @@ function _revCardHTML(ex,i){
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px">
       <span style="font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;letter-spacing:.06em;flex-shrink:0">Sätze</span>
       ${[1,2,3,4,5].map(n=>`<button onclick="setExSets(${i},${n})" style="width:32px;height:28px;border-radius:7px;border:1.5px solid ${(ex.sets||1)===n?'var(--ac)':'var(--br)'};background:${(ex.sets||1)===n?'rgba(var(--acRGB),.15)':'var(--up)'};color:${(ex.sets||1)===n?'var(--ac)':'var(--mu)'};font-size:12px;font-weight:600;font-family:var(--f)">${n}</button>`).join('')}
-      <span style="font-size:11px;color:var(--mu);margin-left:2px">${(ex.sets||1)>1?`= ${(ex.sets||1)} × ${ex.type==='reps'?(ex.reps||10)+' Wdh':(ex.duration||40)+'s'}`:'(1 Satz)'}</span>
+      <span style="font-size:11px;color:var(--mu);margin-left:2px">${(ex.sets||1)>1?`= ${(ex.sets||1)} × ${ex.type==='reps'?_repsTxt(ex):(ex.duration||40)+'s'}`:'(1 Satz)'}</span>
       <button onclick="toggleExWeight(${i})" style="margin-left:auto;padding:4px 9px;border-radius:7px;border:1.5px solid ${ex.trackWeight?'var(--ac)':'var(--br)'};background:${ex.trackWeight?'rgba(var(--acRGB),.14)':'var(--up)'};color:${ex.trackWeight?'var(--ac)':'var(--mu)'};font-size:11px;font-weight:600;font-family:var(--f)">${ex.trackWeight?'Gewicht an':'Gewicht'}</button>
     </div>
     <div style="display:flex;gap:8px;align-items:center">
-      ${ex.type==='reps'?`<span style="font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;width:30px">Wdh</span><button onclick="adjEx(${i},'reps',-1)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">−</button><span id="dur-val-${i}" style="font-size:13px;font-weight:600;color:var(--tx);min-width:30px;text-align:center">${ex.reps||10}</span><button onclick="adjEx(${i},'reps',1)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">+</button>`:`<span style="font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;width:30px">Sek</span><button onclick="adjEx(${i},'duration',-5)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">−</button><span id="dur-val-${i}" style="font-size:13px;font-weight:600;color:var(--tx);min-width:34px;text-align:center">${ex.duration}s</span><button onclick="adjEx(${i},'duration',5)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">+</button>`}
+      ${ex.type==='reps'?`<span style="font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;width:30px;line-height:1.1">Wdh${ex.bilateral?'<br>/Seite':''}</span><button onclick="adjEx(${i},'reps',-1)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">−</button><span id="dur-val-${i}" style="font-size:13px;font-weight:600;color:var(--tx);min-width:30px;text-align:center">${_repsShown(ex)}</span><button onclick="adjEx(${i},'reps',1)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">+</button>`:`<span style="font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;width:30px">Sek</span><button onclick="adjEx(${i},'duration',-5)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">−</button><span id="dur-val-${i}" style="font-size:13px;font-weight:600;color:var(--tx);min-width:34px;text-align:center">${ex.duration}s</span><button onclick="adjEx(${i},'duration',5)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">+</button>`}
       <span style="font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;margin-left:4px;width:38px">Pause</span>
       <button onclick="adjEx(${i},'rest',-5)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">−</button>
       <span id="rest-val-${i}" style="font-size:13px;font-weight:600;color:var(--tx);min-width:34px;text-align:center">${ex.rest||20}s</span>
@@ -7162,7 +7179,7 @@ function applySwap(ex){
   closeModal('modal-swap');showReview();
   try{if(old&&old.name&&_pk(old.name)!==_pk(ex.name))_prefCount('swapOut',old.name);}catch(e){}
   if(last&&merged._fromHistory){
-    const bits=[];if(merged.sets)bits.push(merged.sets+' Sätze');if(!isHold&&merged.reps)bits.push(merged.reps+' Wdh');if(isHold&&merged.duration)bits.push(merged.duration+'s');
+    const bits=[];if(merged.sets)bits.push(merged.sets+' Sätze');if(!isHold&&merged.reps)bits.push(_repsTxt(merged));if(isHold&&merged.duration)bits.push(merged.duration+'s');
     showErr('Aus deinem Verlauf übernommen: '+bits.join(' × '));
   }
 }
@@ -9288,7 +9305,7 @@ function awayPlan(fromIso,toIso,mode){
   const main=inAway.filter(o=>o.wi<=fromWeek),post=inAway.filter(o=>o.wi>fromWeek);
   const blocked=new Set(p.blockedDays||[]);
   const move=(o,iso)=>{const nw=_awWeek(p,iso);if(nw<0||nw>=p.weeks.length)return false;const arr=p.weeks[o.wi].sessions;const i=arr.indexOf(o.s);if(i>=0)arr.splice(i,1);o.s.dow=_awDow(iso);p.weeks[nw].sessions.push(o.s);o.wi=nw;o.d=iso;return true;};
-  const drop=o=>{o.s.skipped=true;o.s.awaySkip=true;};
+  const drop=o=>{o.s.skipped=true;o.s.awaySkip=true;delete o.s.savedWorkout;delete o.s.exerciseCount;};
   let info='';
   if(mode==='pull'){
     const pre=open.filter(o=>o.d<fromIso);
@@ -10106,7 +10123,7 @@ function openSaveForLater(template){if(!plan?.weeks?.length){showErr('Kein aktiv
   // Quick action: plan for today — attach to today's open session, or add as extra session
   const todayDow=new Date().getDay();
   const wk=plan.weeks[wi];
-  const todaySi=wk.sessions.findIndex(s=>s.dow===todayDow&&!s.done);
+  const todaySi=wk.sessions.findIndex(s=>s.dow===todayDow&&!s.done&&!s.skipped);
   const fs=!template&&curSetup&&curSetup.fromSess;const fsS=fs&&plan.weeks[fs.wi]?.sessions[fs.si];
   let html='';
   if(fsS&&!fsS.done){const d=(()=>{try{return _awFmt(_awDate(plan,fs.wi,fsS.dow));}catch(e){return DAYS[fsS.dow];}})();
@@ -10139,6 +10156,7 @@ function estimateWorkoutMinutes(exercises,warmup){
 }
 
 function attachWorkoutToSession(wi,si,isTpl){if(!plan?.weeks[wi]?.sessions[si])return;const idx=window._planningTemplate;const exercises=isTpl&&idx!=null?loadTemplates()[idx]?.exercises:curExercises;const warmup=isTpl&&idx!=null?loadTemplates()[idx]?.warmup:wuExercises;const sess=plan.weeks[wi].sessions[si];sess.savedWorkout={exercises:[...(exercises||[])],warmup:[...(warmup||[])],savedAt:todayIso()};
+  if(sess.skipped){delete sess.skipped;delete sess.awaySkip;const ms=[...new Set((exercises||[]).flatMap(e=>e.muscles||[]))];if(ms.length)sess.focus=mainMuscles(ms,3).join(', ');}
   // Reflect the actual saved workout in the session badges
   sess.exerciseCount=(exercises||[]).length;sess.autoCount=false;
   const estMin=estimateWorkoutMinutes(exercises||[],warmup||[]);if(estMin)sess.durationMin=estMin;
@@ -11286,6 +11304,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   try{
     log=loadLog();plan=loadPlan();library=loadLibrary();
     try{const ml=document.getElementById('model-label');if(ml)ml.textContent=MODEL;}catch(e){}
+    try{reviveSavedSkipped();}catch(e){}
     try{const _rp=repairPlanWeeks();if(_rp)setTimeout(()=>showErr('🔧 Plan repariert: '+_rp+' Woche'+(_rp>1?'n':'')+' auf '+(plan.freq||3)+'× aufgefüllt.'),1200);}catch(e){}
     backfillLibraryFromLog();
     dedupLibrary();
