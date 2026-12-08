@@ -7539,7 +7539,7 @@ function updateTimer(){
     if(wi2){
       const showW=tStatus==='rest'&&!isWU&&(curExercises[tIdx]?.trackWeight);
       wi2.style.display=showW?'block':'none';
-      if(showW){const wRk=tRound+'_'+tIdx+'_s'+tSet+'_w';const wEl=document.getElementById('weight-n');if(wEl)wEl.value=tReps[wRk]||curExercises[tIdx]?.defaultWeight||0;}
+      if(showW){const wRk=tRound+'_'+tIdx+'_s'+tSet+'_w';const wEl=document.getElementById('weight-n');if(tReps[wRk]==null){const pw=_prevSetWeight();if(pw)tReps[wRk]=pw;}if(wEl)wEl.value=tReps[wRk]||0;}
     }
     if(tStatus==='rest'){
     const isBi=ex.bilateral===true;
@@ -8025,6 +8025,15 @@ function addRep(side,d){
 function setRepDirect(v){
   const rk=tRound+'_'+tIdx+'_s'+tSet;
   tReps[rk]=Math.max(0,parseInt(v)||0);
+}
+// Vorschlag fürs Gewicht: was im letzten Satz (bzw. der letzten Runde) dieser
+// Übung genommen wurde, sonst der Startwert aus der Übungsplanung.
+function _prevSetWeight(){
+  let best=null;const re=new RegExp('^(\\d+)_'+tIdx+'_s(\\d+)_w$');
+  Object.keys(tReps).forEach(k=>{const m=k.match(re);if(!m||!(tReps[k]>0))return;const r=+m[1],st=+m[2];
+    if(r>tRound||(r===tRound&&st>=tSet))return;
+    if(!best||r>best.r||(r===best.r&&st>best.s))best={r,s:st,w:tReps[k]};});
+  return best?best.w:(curExercises[tIdx]?.defaultWeight||0);
 }
 function adjWeight(d){
   const rk=tRound+'_'+tIdx+'_s'+tSet+'_w';
