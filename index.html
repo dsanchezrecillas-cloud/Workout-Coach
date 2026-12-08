@@ -7034,6 +7034,8 @@ function updateAmrapBanner(){
 function startWorkout(){
   if(_needsReadyCheck()){openReadyCheck();return;}
   unlockVoice();
+  // Struktur, die beim gespeicherten Workout zuletzt gewählt wurde, merken
+  try{const fs=curSetup._fromSaved;const sw=fs&&plan?.weeks[fs.wi]?.sessions[fs.si]?.savedWorkout;if(sw&&!curSetup._fmtApplied){sw.setup=_setupSnap();savePlan();}}catch(e){}
   try{_applyFormat();_applyRememberedWeights();}catch(e){console.error(e);}
   // Classic circuit: rounds replace sets — each exercise once per round
   if(curSetup.trainingMode==='circuit'&&!_isNewFmt()&&!curSetup.capMin){const mx=Math.max(1,...curExercises.filter(e=>!e.warmup).map(e=>e.sets||1));if(!curSetup.rounds)curSetup.rounds=mx;curExercises.forEach(e=>{if(!e.warmup)e.sets=1;});}
@@ -9549,7 +9551,7 @@ function appChoice(msg,sub,opts){return new Promise(res=>{const m=document.getEl
 function startSessAt(wi,si,useSaved){
   const sess=plan?.weeks[wi]?.sessions[si];if(!sess)return;pendingPlanSession={wi,si};
   if(!useSaved&&sess.savedWorkout?.exercises?.length){startPlanOrSaved(wi,si);return;}
-  if(sess.savedWorkout?.exercises?.length){curExercises=[...sess.savedWorkout.exercises];wuExercises=[...(sess.savedWorkout.warmup||[])];curSetup={muscles:[...new Set(curExercises.flatMap(e=>e.muscles||[]))],durationMin:sess.durationMin||30};showReview();return;}
+  if(sess.savedWorkout?.exercises?.length){curExercises=[...sess.savedWorkout.exercises];wuExercises=[...(sess.savedWorkout.warmup||[])];curSetup={muscles:[...new Set(curExercises.flatMap(e=>e.muscles||[]))],durationMin:sess.durationMin||30};_setupRestore(sess.savedWorkout.setup);curSetup._fromSaved={wi,si};showReview();return;}
   startPlanSession();
 }
 async function regenPlanSession(){
@@ -10035,13 +10037,18 @@ function _matchKind(exsA,exsB){
   return null;
 }
 // Build a portfolio entry from the current workout
+// Trainingsstruktur (Sätze/Zirkel, EMOM-Dauer, Seiten …), die mit einem
+// gespeicherten Workout mitgespeichert und beim Start wiederhergestellt wird.
+const _SETUP_KEYS=['trainingMode','format','emomMin','emomSides','tabataInt','complexRounds','ladderKey','ladderCustom','roundRestSec','rounds','capMin','exRest','roundRest'];
+function _setupSnap(){const o={};if(!curSetup)return o;_SETUP_KEYS.forEach(k=>{if(curSetup[k]!==undefined&&curSetup[k]!==null)o[k]=curSetup[k];});return o;}
+function _setupRestore(st){if(st)_SETUP_KEYS.forEach(k=>{if(st[k]!==undefined)curSetup[k]=st[k];});}
 function _currentWorkoutSnapshot(title){
   return {
     id:'my_'+Date.now(),
     title:title||'Mein Workout',
     exercises:(curSetup._origExercises||curExercises).map(e=>({...e})),
     trainingMode:curSetup.trainingMode||'sets',
-    briefing:curSetup.briefing?{...curSetup.briefing,sig:undefined}:null,format:curSetup.format||null,emomMin:curSetup.emomMin||0,tabataInt:curSetup.tabataInt||0,complexRounds:curSetup.complexRounds||0,ladderKey:curSetup.ladderKey||null,ladderCustom:curSetup.ladderCustom||null,roundRestSec:curSetup.roundRestSec||0,
+    briefing:curSetup.briefing?{...curSetup.briefing,sig:undefined}:null,format:curSetup.format||null,emomMin:curSetup.emomMin||0,tabataInt:curSetup.tabataInt||0,emomSides:curSetup.emomSides,complexRounds:curSetup.complexRounds||0,ladderKey:curSetup.ladderKey||null,ladderCustom:curSetup.ladderCustom||null,roundRestSec:curSetup.roundRestSec||0,
     rounds:curSetup.rounds||1,capMin:curSetup.capMin||0,
     exRest:!!curSetup.exRest,roundRest:!!curSetup.roundRest,
     muscles:[...(curSetup.muscles||[])],durationMin:curSetup.durationMin||20,
@@ -10131,7 +10138,7 @@ function startMyWorkout(id,direct){
   curSetup={muscles:[...(mw.muscles||[])],durationMin:mw.durationMin||20,
     trainingMode:mw.trainingMode||'sets',rounds:mw.rounds||1,capMin:mw.capMin||0,
     exRest:!!mw.exRest,roundRest:!!mw.roundRest,fromMyWorkout:mw.id,briefing:mw.briefing?{...mw.briefing,sig:null}:undefined,
-    format:mw.format||undefined,emomMin:mw.emomMin||0,tabataInt:mw.tabataInt||0,complexRounds:mw.complexRounds||0,ladderKey:mw.ladderKey||undefined,ladderCustom:mw.ladderCustom||null,roundRestSec:mw.roundRestSec||0};
+    format:mw.format||undefined,emomMin:mw.emomMin||0,emomSides:mw.emomSides,tabataInt:mw.tabataInt||0,complexRounds:mw.complexRounds||0,ladderKey:mw.ladderKey||undefined,ladderCustom:mw.ladderCustom||null,roundRestSec:mw.roundRestSec||0};
   pendingPlanSession=null;
   if(direct)startWorkout();else showReview();
 }
@@ -10143,10 +10150,10 @@ function loadTemplates(){try{return JSON.parse(localStorage.getItem('coach_templ
 
 
 function saveTemplates(t){safeSet('coach_templates',JSON.stringify(t));}
-function saveAsTemplate(){const name=prompt('Name für diese Vorlage:',curSetup.muscles?.map(m=>MUSCLE_DE_SHORT[m]||m).join(', ')||'Mein Workout');if(!name)return;const templates=loadTemplates();templates.push({id:Date.now(),name,muscles:curSetup.muscles||[],exercises:[...curExercises],warmup:[...wuExercises],createdAt:todayIso()});saveTemplates(templates);const btn=document.querySelector('button[onclick="saveAsTemplate()"]');if(btn){btn.textContent='✓ Gespeichert';setTimeout(()=>btn.textContent='💾 Als Vorlage speichern',2000);}document.getElementById('tpl-btn').style.display='block';}
+function saveAsTemplate(){const name=prompt('Name für diese Vorlage:',curSetup.muscles?.map(m=>MUSCLE_DE_SHORT[m]||m).join(', ')||'Mein Workout');if(!name)return;const templates=loadTemplates();templates.push({id:Date.now(),name,muscles:curSetup.muscles||[],exercises:[...curExercises],warmup:[...wuExercises],setup:_setupSnap(),createdAt:todayIso()});saveTemplates(templates);const btn=document.querySelector('button[onclick="saveAsTemplate()"]');if(btn){btn.textContent='✓ Gespeichert';setTimeout(()=>btn.textContent='💾 Als Vorlage speichern',2000);}document.getElementById('tpl-btn').style.display='block';}
 function openTemplates(){const templates=loadTemplates();const el=document.getElementById('templates-list');if(!templates.length){el.innerHTML='<div style="text-align:center;padding:20px;color:var(--mu);font-size:13px">Noch keine Vorlagen gespeichert.</div>';document.getElementById('modal-templates').classList.add('open');return;}el.innerHTML=templates.map((t,i)=>`<div class="card" style="margin-bottom:9px"><div style="display:flex;align-items:flex-start;gap:10px"><div style="flex:1"><div style="font-size:14px;font-weight:600;color:var(--tx);margin-bottom:3px">${t.name}</div><div style="font-size:11px;color:var(--mu)">${t.exercises.length} Übungen${t.warmup?.length?' + '+t.warmup.length+' Warmup':''} · ${t.createdAt}</div></div><button onclick="deleteTpl(${i})" style="width:26px;height:26px;border-radius:7px;background:rgba(var(--hotRGB),.13);border:1px solid rgba(var(--hotRGB),.28);color:var(--hot);font-size:12px;flex-shrink:0;display:flex;align-items:center;justify-content:center">✕</button></div><div style="display:flex;gap:7px;margin-top:11px"><button onclick="startFromTemplate(${i})" class="btn btn-ac" style="flex:1;padding:10px;font-size:13px;text-transform:none">Jetzt starten</button><button onclick="planFromTemplate(${i})" style="flex:1;padding:10px;border-radius:12px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:13px;font-weight:600;font-family:var(--f)">📅 Einplanen</button></div></div>`).join('');document.getElementById('modal-templates').classList.add('open');}
 async function deleteTpl(idx){const ok=await appConfirm('Vorlage löschen?');if(!ok)return;const templates=loadTemplates();templates.splice(idx,1);saveTemplates(templates);openTemplates();}
-function startFromTemplate(idx){const templates=loadTemplates();const t=templates[idx];if(!t)return;curExercises=[...t.exercises];wuExercises=[...(t.warmup||[])];curSetup={muscles:t.muscles,durationMin:Math.round(((t.warmup||[]).length*35+t.exercises.length*60)/60)};closeModal('modal-templates');startWorkout();}
+function startFromTemplate(idx){const templates=loadTemplates();const t=templates[idx];if(!t)return;curExercises=[...t.exercises];wuExercises=[...(t.warmup||[])];curSetup={muscles:t.muscles,durationMin:Math.round(((t.warmup||[]).length*35+t.exercises.length*60)/60)};_setupRestore(t.setup);closeModal('modal-templates');startWorkout();}
 function planFromTemplate(idx){closeModal('modal-templates');window._planningTemplate=idx;openSaveForLater(loadTemplates()[idx]);}
 function openSaveForLater(template){if(!plan?.weeks?.length){showErr('Kein aktiver Trainingsplan.');return;}const wi=getCurrentWeekIdx();
   // Quick action: plan for today — attach to today's open session, or add as extra session
@@ -10184,7 +10191,7 @@ function estimateWorkoutMinutes(exercises,warmup){
   return sec?Math.max(8,Math.round(sec/60)):0;
 }
 
-function attachWorkoutToSession(wi,si,isTpl){if(!plan?.weeks[wi]?.sessions[si])return;const idx=window._planningTemplate;const exercises=isTpl&&idx!=null?loadTemplates()[idx]?.exercises:curExercises;const warmup=isTpl&&idx!=null?loadTemplates()[idx]?.warmup:wuExercises;const sess=plan.weeks[wi].sessions[si];sess.savedWorkout={exercises:[...(exercises||[])],warmup:[...(warmup||[])],savedAt:todayIso()};
+function attachWorkoutToSession(wi,si,isTpl){if(!plan?.weeks[wi]?.sessions[si])return;const idx=window._planningTemplate;const exercises=isTpl&&idx!=null?loadTemplates()[idx]?.exercises:(curSetup?._origExercises||curExercises);const warmup=isTpl&&idx!=null?loadTemplates()[idx]?.warmup:wuExercises;const sess=plan.weeks[wi].sessions[si];sess.savedWorkout={exercises:[...(exercises||[])],warmup:[...(warmup||[])],savedAt:todayIso(),setup:isTpl&&idx!=null?(loadTemplates()[idx]?.setup||null):_setupSnap()};
   if(sess.skipped){delete sess.skipped;delete sess.awaySkip;const ms=[...new Set((exercises||[]).flatMap(e=>e.muscles||[]))];if(ms.length)sess.focus=mainMuscles(ms,3).join(', ');}
   // Reflect the actual saved workout in the session badges
   sess.exerciseCount=(exercises||[]).length;sess.autoCount=false;
@@ -10193,7 +10200,7 @@ function attachWorkoutToSession(wi,si,isTpl){if(!plan?.weeks[wi]?.sessions[si])r
   // Task finished: go to the plan so the user sees where it landed
   setTimeout(()=>{renderPlanView(wi);show('s-plan');},250);
   window._planningTemplate=null;}
-function addNewSessionWithWorkout(wi,isTpl){const idx=window._planningTemplate;const exercises=isTpl&&idx!=null?loadTemplates()[idx]?.exercises:curExercises;const warmup=isTpl&&idx!=null?loadTemplates()[idx]?.warmup:wuExercises;const muscles=(isTpl&&idx!=null?loadTemplates()[idx]?.muscles:curSetup.muscles)||[];const todayDow=new Date().getDay();plan.weeks[wi].sessions.push({dow:todayDow,focus:muscles.map(m=>MUSCLE_DE[m]||m).join(' & ')||'Workout',intensity:'medium',durationMin:Math.round(((warmup||[]).length*35+(exercises||[]).length*60)/60)||30,done:false,savedWorkout:{exercises:[...(exercises||[])],warmup:[...(warmup||[])],savedAt:todayIso()}});savePlan();closeModal('modal-save-later');showErr('✓ Neue Session erstellt.');
+function addNewSessionWithWorkout(wi,isTpl){const idx=window._planningTemplate;const exercises=isTpl&&idx!=null?loadTemplates()[idx]?.exercises:(curSetup?._origExercises||curExercises);const warmup=isTpl&&idx!=null?loadTemplates()[idx]?.warmup:wuExercises;const muscles=(isTpl&&idx!=null?loadTemplates()[idx]?.muscles:curSetup.muscles)||[];const todayDow=new Date().getDay();plan.weeks[wi].sessions.push({dow:todayDow,focus:muscles.map(m=>MUSCLE_DE[m]||m).join(' & ')||'Workout',intensity:'medium',durationMin:Math.round(((warmup||[]).length*35+(exercises||[]).length*60)/60)||30,done:false,savedWorkout:{exercises:[...(exercises||[])],warmup:[...(warmup||[])],savedAt:todayIso(),setup:isTpl&&idx!=null?(loadTemplates()[idx]?.setup||null):_setupSnap()}});savePlan();closeModal('modal-save-later');showErr('✓ Neue Session erstellt.');
   setTimeout(()=>{show('s-plan');},250);window._planningTemplate=null;}
 
 // Custom exercise
