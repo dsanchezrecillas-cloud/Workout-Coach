@@ -6107,14 +6107,15 @@ function showReview(){
     const wuList2=document.getElementById('wu-list');if(wuList2)wuList2.style.display=wuVisible?'flex':'none';
     document.getElementById('wu-list').innerHTML=wuExercises.map(ex=>`<div class="card" style="border-color:rgba(var(--amRGB),.21)"><div style="display:flex;align-items:center;gap:10px"><div style="width:33px;height:33px;border-radius:8px;background:rgba(var(--amRGB),.14);border:1px solid rgba(var(--amRGB),.26);display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--am)">${ex.icon||'○'}</div><div style="flex:1"><div style="font-size:13px;font-weight:600;color:var(--tx)">${ex.name}</div>${ex.why?`<div class="ex-why">${ex.why}</div>`:''}<div style="font-size:11px;color:var(--mu)">${ex.tip||''}</div></div><span style="font-size:11px;color:var(--mu)">${ex.duration||30}s</span></div></div>`).join('');}else ws.style.display='none';
   document.getElementById('rev-list').innerHTML=curExercises.map((ex,i)=>{
-    const g=ex.group||null;
-    const prevG=i>0?(curExercises[i-1].group||null):null;
-    const nextG=i<curExercises.length-1?(curExercises[i+1].group||null):null;
+    const _ss=_fmt()==='sets';
+    const g=_ss?(ex.group||null):null;
+    const prevG=_ss&&i>0?(curExercises[i-1].group||null):null;
+    const nextG=_ss&&i<curExercises.length-1?(curExercises[i+1].group||null):null;
     const inGroup=!!g;
     const groupStart=inGroup&&g!==prevG;
     const groupEnd=inGroup&&g!==nextG;
     const border='';
-    const canLink=i<curExercises.length-1;
+    const canLink=_ss&&i<curExercises.length-1;
     const linked=canLink&&g&&g===nextG;
     return`${groupStart?`<div class="ss-label">${ic('link',14)}Supersatz · im Wechsel</div>`:''}
   <div class="card rev-card${window._revOpen===i?' open':''}${inGroup?' in-ss':''}" id="rev-${i}" data-revi="${i}" style="${border}">
@@ -6151,6 +6152,7 @@ function showReview(){
         <span style="font-size:11px;color:var(--mu);margin-left:2px">${(ex.sets||1)>1?`= ${(ex.sets||1)} × ${ex.type==='reps'?_repsTxt(ex):(ex.duration||40)+'s'}`:'(1 Satz)'}</span>
         <button onclick="toggleExWeight(${i})" style="margin-left:auto;padding:4px 9px;border-radius:7px;border:1.5px solid ${ex.trackWeight?'var(--ac)':'var(--br)'};background:${ex.trackWeight?'rgba(var(--acRGB),.14)':'var(--up)'};color:${ex.trackWeight?'var(--ac)':'var(--mu)'};font-size:11px;font-weight:600;font-family:var(--f)">${ex.trackWeight?'Gewicht an':'Gewicht'}</button>
       </div>
+      ${_wRow(ex,i)}
       <div style="display:flex;gap:8px;align-items:center">
         ${ex.type==='reps'?`<span style="font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;width:30px;line-height:1.1">Wdh${ex.bilateral?'<br>/Seite':''}</span><button onclick="adjEx(${i},'reps',-1)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">−</button><span id="dur-val-${i}" style="font-size:13px;font-weight:600;color:var(--tx);min-width:30px;text-align:center">${_repsShown(ex)}</span><button onclick="adjEx(${i},'reps',1)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">+</button>`:`<span style="font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;width:30px">Sek</span><button onclick="adjEx(${i},'duration',-5)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">−</button><span id="dur-val-${i}" style="font-size:13px;font-weight:600;color:var(--tx);min-width:34px;text-align:center">${ex.duration}s</span><button onclick="adjEx(${i},'duration',5)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">+</button>`}
         <span style="font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;margin-left:4px;width:38px">Pause</span>
@@ -6936,6 +6938,7 @@ function _revCardHTML(ex,i){
       <span style="font-size:11px;color:var(--mu);margin-left:2px">${(ex.sets||1)>1?`= ${(ex.sets||1)} × ${ex.type==='reps'?_repsTxt(ex):(ex.duration||40)+'s'}`:'(1 Satz)'}</span>
       <button onclick="toggleExWeight(${i})" style="margin-left:auto;padding:4px 9px;border-radius:7px;border:1.5px solid ${ex.trackWeight?'var(--ac)':'var(--br)'};background:${ex.trackWeight?'rgba(var(--acRGB),.14)':'var(--up)'};color:${ex.trackWeight?'var(--ac)':'var(--mu)'};font-size:11px;font-weight:600;font-family:var(--f)">${ex.trackWeight?'Gewicht an':'Gewicht'}</button>
     </div>
+    ${_wRow(ex,i)}
     <div style="display:flex;gap:8px;align-items:center">
       ${ex.type==='reps'?`<span style="font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;width:30px;line-height:1.1">Wdh${ex.bilateral?'<br>/Seite':''}</span><button onclick="adjEx(${i},'reps',-1)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">−</button><span id="dur-val-${i}" style="font-size:13px;font-weight:600;color:var(--tx);min-width:30px;text-align:center">${_repsShown(ex)}</span><button onclick="adjEx(${i},'reps',1)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">+</button>`:`<span style="font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;width:30px">Sek</span><button onclick="adjEx(${i},'duration',-5)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">−</button><span id="dur-val-${i}" style="font-size:13px;font-weight:600;color:var(--tx);min-width:34px;text-align:center">${ex.duration}s</span><button onclick="adjEx(${i},'duration',5)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">+</button>`}
       <span style="font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;margin-left:4px;width:38px">Pause</span>
@@ -6996,7 +6999,24 @@ function setExSets(idx,n){
   if(g){curExercises.forEach(e=>{if(e.group===g)e.sets=n;});showReview();return;}
   curExercises[idx].sets=n;_updateRevCard(idx);
 }
-function toggleExWeight(idx){if(!curExercises[idx])return;curExercises[idx].trackWeight=!curExercises[idx].trackWeight;_updateRevCard(idx);}
+function toggleExWeight(idx){const ex=curExercises[idx];if(!ex)return;ex.trackWeight=!ex.trackWeight;if(ex.trackWeight&&!ex.defaultWeight){const lw=(typeof _lastWeightFor==='function')?_lastWeightFor(ex.name):0;ex.defaultWeight=lw||(_isKbEx(ex)?kbDefaultWeight():0)||0;}_updateRevCard(idx);}
+// Gewicht im Editor einstellen: Kettlebell-Übungen springen zur nächsten
+// vorhandenen Kugel, alles andere in 1-kg-Schritten (0 = ohne Vorgabe).
+function _wRow(ex,i){
+  if(!ex.trackWeight)return '';const w=ex.defaultWeight||0;
+  const b=(d,t)=>`<button onclick="adjExWeight(${i},${d})" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">${t}</button>`;
+  return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;width:52px">Gewicht</span>${b(-1,'−')}<span id="w-val-${i}" style="font-size:13px;font-weight:600;color:var(--tx);min-width:46px;text-align:center">${w?String(w).replace('.',',')+' kg':'–'}</span>${b(1,'+')}<span style="font-size:11px;color:var(--mu)">${_isKbEx(ex)&&kbWeights().length?'deine Kugeln':'Startwert, im Timer je Satz änderbar'}</span></div>`;
+}
+function adjExWeight(i,d){
+  const ex=curExercises[i];if(!ex)return;const w=ex.defaultWeight||0;
+  const ws=_isKbEx(ex)?[...new Set(kbWeights())].sort((a,b)=>a-b):[];
+  let nw;
+  if(ws.length){if(d>0)nw=ws.find(x=>x>w)??ws[ws.length-1];else nw=[...ws].reverse().find(x=>x<w)??ws[0];}
+  else nw=Math.max(0,Math.round((w+d)*2)/2);
+  ex.defaultWeight=nw;
+  if(_fmt()==='complex'){curExercises.forEach(e=>{if(e.trackWeight&&!e.warmup)e.defaultWeight=nw;});curSetup.complexWeight=nw;showReview();return;}
+  _updateRevCard(i);
+}
 // Time-capped AMRAP: a global session clock that runs the whole circuit.
 let _amrapStart=0;
 function _amrapElapsed(){return _amrapStart?Math.floor((Date.now()-_amrapStart)/1000):0;}
@@ -7711,7 +7731,7 @@ function _startTick(){
   tRun=true;_tickTs=Date.now();tIv=setInterval(tick,1000);
 }
 // Superset helpers: exercises sharing the same non-empty `group` run as a rotation.
-function _groupOf(i){return (curExercises[i]||{}).group||null;}
+function _groupOf(i){if(_fmt()!=='sets')return null;return (curExercises[i]||{}).group||null;}
 function _groupRange(i){
   const g=_groupOf(i);
   if(!g)return null;
