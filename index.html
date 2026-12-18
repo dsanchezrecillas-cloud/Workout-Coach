@@ -1436,6 +1436,7 @@ html[data-theme="light"] #timer-wrap.compact{background:rgba(246,243,253,.95)!im
     <button onclick="analyticsRange('all')" id="ar-all" style="flex:1;padding:9px;border-radius:8px;font-size:13px;background:none;border:none;color:var(--mu);font-family:var(--f);font-weight:600">Gesamt</button>
   </div>
   <div id="ana-core"></div>
+  <div id="ana-learn"></div>
   <div id="ana-acts"></div>
   <div id="analytics-content"></div>
   <div id="swing-card" style="display:none;margin-top:20px"></div>
@@ -4494,6 +4495,7 @@ function renderCoreProgress(){
 }
 function renderActivityLists(){
   try{renderCoreProgress();}catch(e){}
+  try{renderLearnCard();}catch(e){}
   const acts=loadActs().slice().reverse();
   const h=document.getElementById('hist-acts');
   if(h){if(!acts.length){h.innerHTML='';}else{h.innerHTML=`<div class="card" style="margin-bottom:13px"><div style="font-size:10px;color:var(--mu);letter-spacing:.1em;text-transform:uppercase;font-weight:600;margin-bottom:8px">Aktivitäten</div>${acts.slice(0,8).map(a=>`<div class="act-row"><span class="act-dot"></span><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600;color:var(--tx)">${ACT_TYPES[a.type]?.l||'Aktivität'}</div><div style="font-size:11px;color:var(--mu)">${fmtDW(a.date)} · ${_actTxt(a).split(' · ').slice(1).join(' · ')||ACT_EFF[a.effort]}</div></div><button aria-label="Aktivität löschen" onclick="deleteActivity(${a.id})" style="color:var(--mu);width:28px;height:28px">✕</button></div>`).join('')}</div>`;}}
@@ -4504,6 +4506,98 @@ function renderActivityLists(){
     if(!all.length){an.innerHTML='';}else{const mins=x=>x.reduce((n,a)=>n+(a.min||0),0),kms=x=>x.reduce((n,a)=>n+(a.km||0),0);
       an.innerHTML=`<div class="card" style="margin-bottom:12px"><div style="font-size:10px;color:var(--mu);letter-spacing:.1em;text-transform:uppercase;font-weight:600;margin-bottom:8px">Aktive Minuten außerhalb des Trainings</div><div style="display:flex;gap:18px"><div><div style="font-size:22px;font-weight:800;color:var(--co)">${mins(cur)} min</div><div style="font-size:11px;color:var(--mu)">diese Woche${kms(cur)?' · '+String(Math.round(kms(cur)*10)/10).replace('.',',')+' km':''}</div></div><div><div style="font-size:22px;font-weight:800;color:var(--su)">${mins(last)} min</div><div style="font-size:11px;color:var(--mu)">letzte Woche</div></div></div></div>`;}}
 }
+
+
+// ─── Lernen aus Anpassungen ──────────────────────────────────────────────────
+// Beim Start (oder Speichern) wird der Coach-Vorschlag mit dem verglichen, was
+// tatsächlich trainiert wird. Aus den letzten Workouts entstehen Muster, die in
+// jede Generierung einfließen und in der Analyse sichtbar/abschaltbar sind.
+const LEARN_KEY='coach_learn';
+const FMT_DE={sets:'Sätze / Übung',rounds:'Zirkel',amrap:'AMRAP',emom:'EMOM',tabata:'Tabata',complex:'Komplex',ladder:'Leiter'};
+function loadLearn(){let o=null;try{o=JSON.parse(localStorage.getItem(LEARN_KEY)||'null');}catch(e){}o=o&&typeof o==='object'?o:{};if(!Array.isArray(o.log))o.log=[];if(!Array.isArray(o.ignore))o.ignore=[];return o;}
+function saveLearn(o){safeSet(LEARN_KEY,JSON.stringify(o));}
+// Übungsfamilie: Varianten wie „Kettlebell Goblet Squat mit Pause“ ≙ „Goblet Squat“
+function _exFam(name){
+  let t=String(name||'').toLowerCase().replace(/\([^)]*\)/g,' ').replace(/[-–\/+]/g,' ');
+  t=t.replace(/\b(kettlebells?|kb|kurzhanteln?|hanteln?|mit pause|pausiert\w*|einarmig\w*|einbeinig\w*|beidarmig\w*|langsam\w*|tempo|isometrisch\w*|stehend\w*|kniend\w*|sitzend\w*|mit|am|an|der|dem|auf|boden|leicht\w*)\b/g,' ').replace(/\s+/g,' ').trim();
+  return _pk(t||name);
+}
+function _wkSnap(){return {fmt:_fmt(),ex:(curExercises||[]).filter(e=>!e.warmup&&!e.stretch).map(e=>({n:e.name,t:e.type||'reps',s:e.sets||1,r:e.reps||0,b:!!e.bilateral,d:e.duration||0,p:e.rest||0,w:e.trackWeight?(e.defaultWeight||0):0}))};}
+function _recordEdits(){
+  const g=curSetup?._genSnap;if(!g||g.done||curSetup.stretch||window._isStretchSession)return;
+  const f=_wkSnap();g.done=true;if(!g.ex.length||!f.ex.length)return;
+  const used=new Set(),pairs=[],remI=[];
+  g.ex.forEach((ge,gi)=>{let j=f.ex.findIndex((fe,fj)=>!used.has(fj)&&_pk(fe.n)===_pk(ge.n));
+    if(j<0)j=f.ex.findIndex((fe,fj)=>!used.has(fj)&&_exFam(fe.n)===_exFam(ge.n));
+    if(j<0){remI.push(gi);return;}used.add(j);pairs.push([ge,f.ex[j]]);});
+  const add=f.ex.filter((x,j)=>!used.has(j)).map(x=>x.n),rem=remI.map(i=>g.ex[i].n);
+  const sw=[];for(let i=0;i<Math.min(rem.length,add.length);i++)sw.push([rem[i],add[i]]);
+  const ch=pairs.map(([a,b])=>({n:b.n,t:b.t,s:[a.s,b.s],r:[a.r,b.r],d:[a.d,b.d],p:[a.p,b.p]}));
+  const o=loadLearn();
+  o.log.push({ts:Date.now(),fmt:[g.fmt,f.fmt],nG:g.ex.length,nF:f.ex.length,rem,add,sw,ch,fin:f.ex,setup:_setupSnap()});
+  o.log=o.log.slice(-25);saveLearn(o);
+}
+function _mode(a){const c={};a.forEach(x=>c[x]=(c[x]||0)+1);let b=null,n=0;Object.keys(c).forEach(k=>{if(c[k]>n){n=c[k];b=k;}});return b==null?null:{v:+b,n};}
+function _median(a){if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);return s[Math.floor(s.length/2)];}
+function _doseTxt(x){const tp=x.t||'reps';const v=tp==='reps'?(x.b?Math.max(1,Math.round((x.r||0)/2))+' je Seite':(x.r||0)):(x.d||0)+' s';return `${x.s>1?x.s+'×':''}${v}${x.w?' · '+String(x.w).replace('.',',')+' kg':''}`;}
+function learnPatterns(){
+  const o=loadLearn(),E=o.log.slice(-20),N=E.length,out=[];if(N<2)return {n:N,list:[]};
+  const ign=new Set(o.ignore);const push=(key,txt,ai)=>{if(!ign.has(key))out.push({key,txt,ai});};
+  const pr=loadPrefs();const avoidK=new Set(pr.avoid.map(_exFam)),likeK=new Set([...pr.like,...pr.core].map(_exFam));
+  // Format
+  const fm=_mode(E.map(e=>e.fmt[1]).map(f=>Object.keys(FMT_DE).indexOf(f)));
+  const fmtChanged=E.filter(e=>e.fmt[0]!==e.fmt[1]).length;
+  if(N>=3&&fm&&fm.n/N>=0.6&&fmtChanged>=2){const f=Object.keys(FMT_DE)[fm.v];push('fmt:'+f,`Format: meist ${FMT_DE[f]}`,`Bevorzugtes Trainingsformat: ${FMT_DE[f]}.`);}
+  // Sätze
+  const chR=E.flatMap(e=>e.ch.filter(c=>c.t==='reps'));
+  const setsChanged=E.filter(e=>e.ch.some(c=>c.s[0]!==c.s[1])).length;
+  const sm=_mode(E.flatMap(e=>e.fin.filter(x=>x.t==='reps').map(x=>x.s)));
+  const finR=E.flatMap(e=>e.fin.filter(x=>x.t==='reps'));
+  if(sm&&finR.length>=4&&sm.n/finR.length>=0.6&&setsChanged>=2)push('sets',`Sätze: meist ${sm.v} pro Übung`,`Nutzer trainiert meist ${sm.v} Sätze pro Übung — so planen.`);
+  // Wdh-Tendenz
+  const rr=chR.filter(c=>c.r[0]>0&&c.r[1]>0&&c.r[0]!==c.r[1]).map(c=>c.r[1]/c.r[0]);
+  if(chR.length>=4&&rr.length/chR.length>=0.35){const up=rr.filter(x=>x>1).length,dn=rr.length-up;
+    if(up>=dn*2){const pct=Math.round((_median(rr.filter(x=>x>1))-1)*100);push('reps+',`Wiederholungen: setzt du meist höher (ca. +${pct} %)`,`Nutzer erhöht die Wdh-Vorgaben meist um ca. ${pct} % — direkt höher ansetzen.`);}
+    else if(dn>=up*2){const pct=Math.round((1-_median(rr.filter(x=>x<1)))*100);push('reps-',`Wiederholungen: setzt du meist niedriger (ca. −${pct} %)`,`Nutzer senkt die Wdh-Vorgaben meist um ca. ${pct} % — direkt niedriger ansetzen.`);}}
+  // Pausen
+  const restCh=E.filter(e=>e.ch.some(c=>c.p[0]!==c.p[1])).length;
+  const pr2=E.flatMap(e=>e.fin.map(x=>x.p).filter(x=>x>0)),pm=_median(pr2);
+  if(restCh>=2&&pr2.length>=4&&pr2.filter(x=>Math.abs(x-pm)<=10).length/pr2.length>=0.6)push('rest',`Pausen: meist ca. ${pm} s`,`Pausen zwischen Sätzen meist ca. ${pm} s.`);
+  // Anzahl Übungen
+  const cntCh=E.filter(e=>e.nF!==e.nG).length,nm=_median(E.map(e=>e.nF));
+  if(N>=3&&cntCh/N>=0.4)push('count',`Übungen: meist ${nm} pro Workout`,`Plane eher ${nm} Hauptübungen, sofern die Vorgaben keine Anzahl nennen.`);
+  // Raus / dazu / ersetzt
+  const fc=(arr)=>{const c={},nm={};arr.forEach(n=>{const k=_exFam(n);c[k]=(c[k]||0)+1;nm[k]=n;});return Object.keys(c).filter(k=>c[k]>=2).sort((a,b)=>c[b]-c[a]).map(k=>({k,n:nm[k],c:c[k]}));};
+  const swC={},swN={};E.forEach(e=>e.sw.forEach(([a,b])=>{const k=_exFam(a)+'>'+_exFam(b);swC[k]=(swC[k]||0)+1;swN[k]=[a,b];}));
+  const swK=Object.keys(swC).filter(k=>swC[k]>=2);const swFrom=new Set(swK.map(k=>k.split('>')[0])),swTo=new Set(swK.map(k=>k.split('>')[1]));
+  swK.forEach(k=>push('sw:'+k,`Ersetzt: ${swN[k][0]} → ${swN[k][1]} (${swC[k]}×)`,`Statt ${swN[k][0]} lieber ${swN[k][1]}.`));
+  fc(E.flatMap(e=>e.rem)).filter(x=>!avoidK.has(x.k)&&!swFrom.has(x.k)).slice(0,5).forEach(x=>push('rem:'+x.k,`Fliegt oft raus: ${x.n} (${x.c}×)`,`${x.n} (und nahe Varianten) streicht der Nutzer oft — möglichst weglassen.`));
+  fc(E.flatMap(e=>e.add)).filter(x=>!likeK.has(x.k)&&!swTo.has(x.k)).slice(0,5).forEach(x=>push('add:'+x.k,`Holst du dir oft dazu: ${x.n} (${x.c}×)`,`${x.n} fügt der Nutzer oft selbst hinzu — gern einplanen, wenn passend.`));
+  // Übliche Dosierung je Übung (letzter Stand, Übungen ab 2× trainiert)
+  const last={},cnt={};E.forEach(e=>e.fin.forEach(x=>{const k=_exFam(x.n);cnt[k]=(cnt[k]||0)+1;last[k]=x;}));
+  const dose=Object.keys(cnt).filter(k=>cnt[k]>=2).sort((a,b)=>cnt[b]-cnt[a]).slice(0,8).map(k=>last[k]);
+  if(dose.length&&!ign.has('dose'))out.push({key:'dose',txt:'Deine übliche Dosierung',dose,ai:`Übliche Dosierung des Nutzers (als Ausgangspunkt übernehmen, nur leicht progressieren): ${dose.map(x=>x.n+' '+_doseTxt(x)).join('; ')}.`});
+  return {n:N,list:out};
+}
+function _learnTxt(){try{const L=learnPatterns();if(!L.list.length)return '';return `\n\nGELERNT AUS DEN ANPASSUNGEN DES NUTZERS (letzte ${L.n} Workouts — er baut Vorschläge sonst selbst um, plane deshalb direkt so; Vorgaben der Session/Plan-Einheit haben Vorrang):\n`+L.list.map(x=>'- '+x.ai).join('\n');}catch(e){return '';}}
+// Gelerntes Format direkt übernehmen, wenn die Plan-Einheit keins vorgibt
+function _applyLearnedFormat(){
+  if(curSetup.trainingMode==='circuit')return;
+  const L=learnPatterns(),f=L.list.find(x=>x.key.startsWith('fmt:'));if(!f)return;const fmt=f.key.slice(4);if(fmt==='sets')return;
+  const src=loadLearn().log.slice().reverse().find(e=>e.fmt[1]===fmt&&e.setup);
+  if(src)_setupRestore(src.setup);else{curSetup.trainingMode='circuit';curSetup.format=fmt;}
+  curSetup.trainingMode='circuit';if(fmt!=='rounds'&&fmt!=='amrap')curSetup.format=fmt;curSetup._learnedFmt=true;
+}
+function renderLearnCard(){
+  const el=document.getElementById('ana-learn');if(!el)return;
+  const L=learnPatterns();const head=`<div style="font-size:10px;color:var(--mu);letter-spacing:.1em;text-transform:uppercase;font-weight:600;margin-bottom:6px">Gelernt aus deinen Anpassungen</div>`;
+  if(L.n<2){el.innerHTML=`<div class="card" style="margin-bottom:12px">${head}<div style="font-size:12px;color:var(--mu);line-height:1.5">Der Coach vergleicht seine Vorschläge mit dem, was du daraus machst. Muster erscheinen hier nach ein paar angepassten Workouts.</div></div>`;return;}
+  const rows=L.list.map(x=>{const body=x.dose?`<div style="font-size:13px;font-weight:600;color:var(--tx);margin-bottom:4px">${x.txt}</div>${x.dose.map(d=>`<div style="font-size:12px;color:var(--mu);line-height:1.6">${d.n} · ${_doseTxt(d)}</div>`).join('')}`:`<div style="font-size:13px;color:var(--tx);line-height:1.45">${x.txt}</div>`;
+    return `<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--br)"><div style="flex:1;min-width:0">${body}</div><button onclick="ignoreLearn(decodeURIComponent('${encodeURIComponent(x.key)}'))" title="Nicht mehr berücksichtigen" style="background:none;border:none;color:var(--mu);font-size:16px;padding:0 4px;line-height:1">×</button></div>`;}).join('');
+  el.innerHTML=`<div class="card" style="margin-bottom:12px">${head}<div style="font-size:11px;color:var(--mu);margin-bottom:6px">${L.n} Workouts ausgewertet · fließt in jeden Vorschlag ein</div>${rows||'<div style="font-size:12px;color:var(--mu);padding:6px 0">Noch keine klaren Muster.</div>'}<button onclick="resetLearn()" style="background:none;border:none;color:var(--mu);font:600 12px var(--f);padding:8px 0 0">Zurücksetzen</button></div>`;
+}
+function ignoreLearn(k){const o=loadLearn();if(!o.ignore.includes(k))o.ignore.push(k);saveLearn(o);renderLearnCard();showNote('Wird nicht mehr berücksichtigt');}
+async function resetLearn(){const ok=await appConfirm('Gelerntes zurücksetzen?','Der Coach vergisst alle Muster aus deinen Anpassungen.','Zurücksetzen');if(!ok)return;saveLearn({log:[],ignore:[]});renderLearnCard();}
 
 // ─── Exercise preferences (Stammübung / Mag ich / Lieber nicht) ──────────────
 const PREF_KEY='coach_prefs';
@@ -5963,7 +6057,7 @@ TRAININGSWISSENSCHAFTLICHE REGELN:
 - Warmup nach RAMP-Prinzip: 1 Übung Puls anheben (z.B. Hampelmann leicht), 1-2 Übungen Zielmuskulatur aktivieren/mobilisieren (dynamisch, keine statischen Dehnungen).
 
 Typen: type:"time" zeitbasiert, type:"reps" zählbar (dann reps:N), type:"hold" Halten, type:"amrap" max Wdh in Zeit. Anzahl der Hauptübungen genau wie in den Vorgaben (steht dort keine Zahl: 5–7) + 2–3 Warmup.
-${_coachContext()}${_prefsTxt()}${_extraTxt}
+${_coachContext()}${_prefsTxt()}${_learnTxt()}${_extraTxt}
 ${BRIEF_RULES}
 ${EXIMG_RULE}
 Antworte NUR mit JSON-Objekt: {"briefing":{"focus":"...","why":"...","structure":"...","goal":"..."},"exercises":[ÜBUNGEN]} — ÜBUNGEN ist ein Array aus Objekten wie: [{"name":"...","why":"max 8 Wörter","type":"time","duration":40,"reps":null,"rest":20,"sets":3,"group":null,"icon":"◈","tip":"max 8 Wörter","muscles":["chest"],"bilateral":false,"details":"max 12 Wörter","mistakes":"max 8 Wörter","en":"","warmup":false,"cooldown":false}]
@@ -6042,9 +6136,12 @@ WANN Supersatz: antagonistische Paare (Drücken+Ziehen, Quads+Hamstrings) — sp
     exArr.forEach(e=>_fixBilateral(e,true));
     curExercises=exArr.filter(e=>!e.warmup);wuExercises=exArr.filter(e=>e.warmup);
     if(!curExercises.length)throw new Error('Keine Hauptübungen');
+    const _prevGen=_fromReview?(curSetup&&curSetup._genSnap||null):null;
     curSetup={muscles:[...new Set(curExercises.flatMap(e=>e.muscles||[]))],durationMin:Math.round((wuExercises.length*35+curExercises.length*60)/60)};
     if(_forSess)curSetup.fromSess=_forSess;
     try{_applyPlanFormat();}catch(e){}
+    try{if(!_fromReview)_applyLearnedFormat();}catch(e){}
+    try{curSetup._genSnap=_prevGen||_wkSnap();}catch(e){}
     try{if(window._lastBriefing){_setBriefing(window._lastBriefing);window._lastBriefing=null;}}catch(e){}
     // Reserve hint carries over when the summary flagged an easy/deload session
     if(/intensität:\s*leicht|deload/i.test(summary))curSetup.reserve=true;
@@ -7034,6 +7131,7 @@ function updateAmrapBanner(){
 function startWorkout(){
   if(_needsReadyCheck()){openReadyCheck();return;}
   unlockVoice();
+  try{_recordEdits();}catch(e){}
   // Struktur, die beim gespeicherten Workout zuletzt gewählt wurde, merken
   try{const fs=curSetup._fromSaved;const sw=fs&&plan?.weeks[fs.wi]?.sessions[fs.si]?.savedWorkout;if(sw&&!curSetup._fmtApplied){sw.setup=_setupSnap();savePlan();}}catch(e){}
   try{_applyFormat();_applyRememberedWeights();}catch(e){console.error(e);}
@@ -10191,7 +10289,7 @@ function estimateWorkoutMinutes(exercises,warmup){
   return sec?Math.max(8,Math.round(sec/60)):0;
 }
 
-function attachWorkoutToSession(wi,si,isTpl){if(!plan?.weeks[wi]?.sessions[si])return;const idx=window._planningTemplate;const exercises=isTpl&&idx!=null?loadTemplates()[idx]?.exercises:(curSetup?._origExercises||curExercises);const warmup=isTpl&&idx!=null?loadTemplates()[idx]?.warmup:wuExercises;const sess=plan.weeks[wi].sessions[si];sess.savedWorkout={exercises:[...(exercises||[])],warmup:[...(warmup||[])],savedAt:todayIso(),setup:isTpl&&idx!=null?(loadTemplates()[idx]?.setup||null):_setupSnap()};
+function attachWorkoutToSession(wi,si,isTpl){if(!plan?.weeks[wi]?.sessions[si])return;if(!isTpl){try{_recordEdits();}catch(e){}}const idx=window._planningTemplate;const exercises=isTpl&&idx!=null?loadTemplates()[idx]?.exercises:(curSetup?._origExercises||curExercises);const warmup=isTpl&&idx!=null?loadTemplates()[idx]?.warmup:wuExercises;const sess=plan.weeks[wi].sessions[si];sess.savedWorkout={exercises:[...(exercises||[])],warmup:[...(warmup||[])],savedAt:todayIso(),setup:isTpl&&idx!=null?(loadTemplates()[idx]?.setup||null):_setupSnap()};
   if(sess.skipped){delete sess.skipped;delete sess.awaySkip;const ms=[...new Set((exercises||[]).flatMap(e=>e.muscles||[]))];if(ms.length)sess.focus=mainMuscles(ms,3).join(', ');}
   // Reflect the actual saved workout in the session badges
   sess.exerciseCount=(exercises||[]).length;sess.autoCount=false;
@@ -10200,7 +10298,7 @@ function attachWorkoutToSession(wi,si,isTpl){if(!plan?.weeks[wi]?.sessions[si])r
   // Task finished: go to the plan so the user sees where it landed
   setTimeout(()=>{renderPlanView(wi);show('s-plan');},250);
   window._planningTemplate=null;}
-function addNewSessionWithWorkout(wi,isTpl){const idx=window._planningTemplate;const exercises=isTpl&&idx!=null?loadTemplates()[idx]?.exercises:(curSetup?._origExercises||curExercises);const warmup=isTpl&&idx!=null?loadTemplates()[idx]?.warmup:wuExercises;const muscles=(isTpl&&idx!=null?loadTemplates()[idx]?.muscles:curSetup.muscles)||[];const todayDow=new Date().getDay();plan.weeks[wi].sessions.push({dow:todayDow,focus:muscles.map(m=>MUSCLE_DE[m]||m).join(' & ')||'Workout',intensity:'medium',durationMin:Math.round(((warmup||[]).length*35+(exercises||[]).length*60)/60)||30,done:false,savedWorkout:{exercises:[...(exercises||[])],warmup:[...(warmup||[])],savedAt:todayIso(),setup:isTpl&&idx!=null?(loadTemplates()[idx]?.setup||null):_setupSnap()}});savePlan();closeModal('modal-save-later');showErr('✓ Neue Session erstellt.');
+function addNewSessionWithWorkout(wi,isTpl){if(!isTpl){try{_recordEdits();}catch(e){}}const idx=window._planningTemplate;const exercises=isTpl&&idx!=null?loadTemplates()[idx]?.exercises:(curSetup?._origExercises||curExercises);const warmup=isTpl&&idx!=null?loadTemplates()[idx]?.warmup:wuExercises;const muscles=(isTpl&&idx!=null?loadTemplates()[idx]?.muscles:curSetup.muscles)||[];const todayDow=new Date().getDay();plan.weeks[wi].sessions.push({dow:todayDow,focus:muscles.map(m=>MUSCLE_DE[m]||m).join(' & ')||'Workout',intensity:'medium',durationMin:Math.round(((warmup||[]).length*35+(exercises||[]).length*60)/60)||30,done:false,savedWorkout:{exercises:[...(exercises||[])],warmup:[...(warmup||[])],savedAt:todayIso(),setup:isTpl&&idx!=null?(loadTemplates()[idx]?.setup||null):_setupSnap()}});savePlan();closeModal('modal-save-later');showErr('✓ Neue Session erstellt.');
   setTimeout(()=>{show('s-plan');},250);window._planningTemplate=null;}
 
 // Custom exercise
