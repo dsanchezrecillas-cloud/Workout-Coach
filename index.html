@@ -4540,9 +4540,23 @@ function _recordEdits(){
 function _mode(a){const c={};a.forEach(x=>c[x]=(c[x]||0)+1);let b=null,n=0;Object.keys(c).forEach(k=>{if(c[k]>n){n=c[k];b=k;}});return b==null?null:{v:+b,n};}
 function _median(a){if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);return s[Math.floor(s.length/2)];}
 function _doseTxt(x){const tp=x.t||'reps';const v=tp==='reps'?(x.b?Math.max(1,Math.round((x.r||0)/2))+' je Seite':(x.r||0)):(x.d||0)+' s';return `${x.s>1?x.s+'×':''}${v}${x.w?' · '+String(x.w).replace('.',',')+' kg':''}`;}
+// Abgeschlossene Trainings aus dem Verlauf (vor Beginn des Mitlernens) als
+// Grundlage: was tatsächlich gemacht und geschafft wurde.
+function _histLearnEntries(){
+  const o=loadLearn();const since=o.log.length?o.log[0].ts:Infinity;
+  return (log||[]).filter(w=>!w.stretch&&Array.isArray(w.exercises)&&w.exercises.length&&new Date(w.date).getTime()<since).slice(-40).map(w=>{
+    const fmt=w.format||(w._mode==='circuit'?(w.amrap?'amrap':'rounds'):'sets');
+    const fin=w.exercises.map((e,ei)=>{if(e.warmup||e.stretch)return null;const ss=_exSets(w,ei);const t=e.type||'reps';
+      const x={n:e.name,t,b:!!e.bilateral,s:e.sets||1,r:e.reps||0,d:e.duration||0,p:e.rest||0,w:0};
+      if(fmt==='sets'&&ss.length){x.s=ss.length;if(t==='reps')x.r=_median(ss.map(z=>z.r));const ws=ss.map(z=>z.w).filter(Boolean);if(ws.length)x.w=Math.max(...ws);}
+      else{const ws=ss.map(z=>z.w).filter(Boolean);if(ws.length)x.w=Math.max(...ws);}
+      return x;}).filter(Boolean);
+    return {ts:new Date(w.date).getTime(),fmt,sets:fmt==='sets',fin};}).filter(e=>e.fin.length);
+}
 function learnPatterns(){
-  const o=loadLearn(),E=o.log.slice(-20),N=E.length,out=[];if(N<2)return {n:N,list:[]};
-  const ign=new Set(o.ignore);const push=(key,txt,ai)=>{if(!ign.has(key))out.push({key,txt,ai});};
+  const o=loadLearn(),E0=o.log.slice(-20),out=[];const H=_histLearnEntries();
+  const ign=new Set(o.ignore);const push=(key,txt,ai,src)=>{if(!ign.has(key))out.push({key,txt,ai,src});};
+  const E=E0.length>=2?E0:[],N=E.length;
   const pr=loadPrefs();const avoidK=new Set(pr.avoid.map(_exFam)),likeK=new Set([...pr.like,...pr.core].map(_exFam));
   // Format
   const fm=_mode(E.map(e=>e.fmt[1]).map(f=>Object.keys(FMT_DE).indexOf(f)));
@@ -4574,27 +4588,41 @@ function learnPatterns(){
   fc(E.flatMap(e=>e.rem)).filter(x=>!avoidK.has(x.k)&&!swFrom.has(x.k)).slice(0,5).forEach(x=>push('rem:'+x.k,`Fliegt oft raus: ${x.n} (${x.c}×)`,`${x.n} (und nahe Varianten) streicht der Nutzer oft — möglichst weglassen.`));
   fc(E.flatMap(e=>e.add)).filter(x=>!likeK.has(x.k)&&!swTo.has(x.k)).slice(0,5).forEach(x=>push('add:'+x.k,`Holst du dir oft dazu: ${x.n} (${x.c}×)`,`${x.n} fügt der Nutzer oft selbst hinzu — gern einplanen, wenn passend.`));
   // Übliche Dosierung je Übung (letzter Stand, Übungen ab 2× trainiert)
-  const last={},cnt={};E.forEach(e=>e.fin.forEach(x=>{const k=_exFam(x.n);cnt[k]=(cnt[k]||0)+1;last[k]=x;}));
+  const last={},cnt={};
+  H.forEach(e=>e.fin.forEach(x=>{const k=_exFam(x.n);cnt[k]=(cnt[k]||0)+1;if(e.sets||!last[k])last[k]=x;}));
+  E0.forEach(e=>e.fin.forEach(x=>{const k=_exFam(x.n);cnt[k]=(cnt[k]||0)+1;last[k]=x;}));
   const dose=Object.keys(cnt).filter(k=>cnt[k]>=2).sort((a,b)=>cnt[b]-cnt[a]).slice(0,8).map(k=>last[k]);
+  // Aus dem Verlauf (nur Dimensionen, für die es noch keine gelernten Muster gibt)
+  const HN=H.length,has=pre=>out.some(x=>x.key.startsWith(pre));
+  if(HN>=4){
+    const hf=_mode(H.map(e=>Object.keys(FMT_DE).indexOf(e.fmt)));
+    if(!has('fmt:')&&hf&&hf.n/HN>=0.6&&HN>=5){const f=Object.keys(FMT_DE)[hf.v];push('fmt:'+f,`Format: meist ${FMT_DE[f]}`,`Bevorzugtes Trainingsformat laut Verlauf: ${FMT_DE[f]}.`,'h');}
+    const hs=H.filter(e=>e.sets).flatMap(e=>e.fin.filter(x=>x.t==='reps').map(x=>x.s)),hsm=_mode(hs);
+    if(!has('sets')&&hsm&&hs.length>=6&&hsm.n/hs.length>=0.6)push('sets',`Sätze: meist ${hsm.v} pro Übung`,`Nutzer trainiert laut Verlauf meist ${hsm.v} Sätze pro Übung.`,'h');
+    if(!has('count')){const hc=_median(H.map(e=>e.fin.length));push('count',`Übungen: meist ${hc} pro Workout`,`Laut Verlauf meist ${hc} Hauptübungen, sofern die Vorgaben keine Anzahl nennen.`,'h');}
+    const fq={},fn={};H.forEach(e=>new Set(e.fin.map(x=>_exFam(x.n))).forEach(k=>{fq[k]=(fq[k]||0)+1;}));H.forEach(e=>e.fin.forEach(x=>{fn[_exFam(x.n)]=x.n;}));
+    const fav=Object.keys(fq).filter(k=>fq[k]>=3&&fq[k]/HN>=0.3&&!avoidK.has(k)&&!likeK.has(k)).sort((a,b)=>fq[b]-fq[a]).slice(0,6);
+    if(fav.length)push('fav',`Machst du regelmäßig: ${fav.map(k=>fn[k]).join(', ')}`,`Übungen, die der Nutzer regelmäßig macht (gern einplanen, Abwechslung behalten): ${fav.map(k=>fn[k]).join(', ')}.`,'h');
+  }
   if(dose.length&&!ign.has('dose'))out.push({key:'dose',txt:'Deine übliche Dosierung',dose,ai:`Übliche Dosierung des Nutzers (als Ausgangspunkt übernehmen, nur leicht progressieren): ${dose.map(x=>x.n+' '+_doseTxt(x)).join('; ')}.`});
-  return {n:N,list:out};
+  return {n:N,h:HN,list:out};
 }
-function _learnTxt(){try{const L=learnPatterns();if(!L.list.length)return '';return `\n\nGELERNT AUS DEN ANPASSUNGEN DES NUTZERS (letzte ${L.n} Workouts — er baut Vorschläge sonst selbst um, plane deshalb direkt so; Vorgaben der Session/Plan-Einheit haben Vorrang):\n`+L.list.map(x=>'- '+x.ai).join('\n');}catch(e){return '';}}
+function _learnTxt(){try{const L=learnPatterns();if(!L.list.length)return '';return `\n\nGELERNT AUS DEN ANPASSUNGEN UND DEM TRAININGSVERLAUF DES NUTZERS (${L.n} angepasste + ${L.h} frühere Workouts — er baut Vorschläge sonst selbst um, plane deshalb direkt so; Vorgaben der Session/Plan-Einheit haben Vorrang):\n`+L.list.map(x=>'- '+x.ai).join('\n');}catch(e){return '';}}
 // Gelerntes Format direkt übernehmen, wenn die Plan-Einheit keins vorgibt
 function _applyLearnedFormat(){
   if(curSetup.trainingMode==='circuit')return;
   const L=learnPatterns(),f=L.list.find(x=>x.key.startsWith('fmt:'));if(!f)return;const fmt=f.key.slice(4);if(fmt==='sets')return;
   const src=loadLearn().log.slice().reverse().find(e=>e.fmt[1]===fmt&&e.setup);
-  if(src)_setupRestore(src.setup);else{curSetup.trainingMode='circuit';curSetup.format=fmt;}
+  if(src)_setupRestore(src.setup);else{curSetup.trainingMode='circuit';curSetup.format=fmt;const hw=(log||[]).slice().reverse().find(w=>w.format===fmt);if(hw&&hw.emomMin)curSetup.emomMin=hw.emomMin;}
   curSetup.trainingMode='circuit';if(fmt!=='rounds'&&fmt!=='amrap')curSetup.format=fmt;curSetup._learnedFmt=true;
 }
 function renderLearnCard(){
   const el=document.getElementById('ana-learn');if(!el)return;
   const L=learnPatterns();const head=`<div style="font-size:10px;color:var(--mu);letter-spacing:.1em;text-transform:uppercase;font-weight:600;margin-bottom:6px">Gelernt aus deinen Anpassungen</div>`;
-  if(L.n<2){el.innerHTML=`<div class="card" style="margin-bottom:12px">${head}<div style="font-size:12px;color:var(--mu);line-height:1.5">Der Coach vergleicht seine Vorschläge mit dem, was du daraus machst. Muster erscheinen hier nach ein paar angepassten Workouts.</div></div>`;return;}
-  const rows=L.list.map(x=>{const body=x.dose?`<div style="font-size:13px;font-weight:600;color:var(--tx);margin-bottom:4px">${x.txt}</div>${x.dose.map(d=>`<div style="font-size:12px;color:var(--mu);line-height:1.6">${d.n} · ${_doseTxt(d)}</div>`).join('')}`:`<div style="font-size:13px;color:var(--tx);line-height:1.45">${x.txt}</div>`;
+  if(!L.list.length){el.innerHTML=`<div class="card" style="margin-bottom:12px">${head}<div style="font-size:12px;color:var(--mu);line-height:1.5">Der Coach vergleicht seine Vorschläge mit dem, was du daraus machst. Muster erscheinen hier nach ein paar angepassten Workouts.</div></div>`;return;}
+  const rows=L.list.map(x=>{const body=x.dose?`<div style="font-size:13px;font-weight:600;color:var(--tx);margin-bottom:4px">${x.txt}</div>${x.dose.map(d=>`<div style="font-size:12px;color:var(--mu);line-height:1.6">${d.n} · ${_doseTxt(d)}</div>`).join('')}`:`<div style="font-size:13px;color:var(--tx);line-height:1.45">${x.txt}${x.src==='h'?' <span style="font-size:10px;color:var(--mu)">· Verlauf</span>':''}</div>`;
     return `<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--br)"><div style="flex:1;min-width:0">${body}</div><button onclick="ignoreLearn(decodeURIComponent('${encodeURIComponent(x.key)}'))" title="Nicht mehr berücksichtigen" style="background:none;border:none;color:var(--mu);font-size:16px;padding:0 4px;line-height:1">×</button></div>`;}).join('');
-  el.innerHTML=`<div class="card" style="margin-bottom:12px">${head}<div style="font-size:11px;color:var(--mu);margin-bottom:6px">${L.n} Workouts ausgewertet · fließt in jeden Vorschlag ein</div>${rows||'<div style="font-size:12px;color:var(--mu);padding:6px 0">Noch keine klaren Muster.</div>'}<button onclick="resetLearn()" style="background:none;border:none;color:var(--mu);font:600 12px var(--f);padding:8px 0 0">Zurücksetzen</button></div>`;
+  el.innerHTML=`<div class="card" style="margin-bottom:12px">${head}<div style="font-size:11px;color:var(--mu);margin-bottom:6px">${[L.n?L.n+' angepasste':'',L.h?L.h+' frühere':''].filter(Boolean).join(' + ')} Workouts ausgewertet · fließt in jeden Vorschlag ein</div>${rows||'<div style="font-size:12px;color:var(--mu);padding:6px 0">Noch keine klaren Muster.</div>'}<button onclick="resetLearn()" style="background:none;border:none;color:var(--mu);font:600 12px var(--f);padding:8px 0 0">Zurücksetzen</button></div>`;
 }
 function ignoreLearn(k){const o=loadLearn();if(!o.ignore.includes(k))o.ignore.push(k);saveLearn(o);renderLearnCard();showNote('Wird nicht mehr berücksichtigt');}
 async function resetLearn(){const ok=await appConfirm('Gelerntes zurücksetzen?','Der Coach vergisst alle Muster aus deinen Anpassungen.','Zurücksetzen');if(!ok)return;saveLearn({log:[],ignore:[]});renderLearnCard();}
