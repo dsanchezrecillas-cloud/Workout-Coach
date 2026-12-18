@@ -1277,6 +1277,7 @@ html[data-theme="light"] #timer-wrap.compact{background:rgba(246,243,253,.95)!im
       <button onclick="addPlanWeek()" style="flex:1;padding:12px;border-radius:10px;background:rgba(var(--coRGB),.1);border:1px solid rgba(var(--coRGB),.3);color:var(--co);font-size:13px;font-weight:600;font-family:var(--f)">+ 1 Woche</button>
       <button onclick="removePlanWeek()" style="flex:1;padding:12px;border-radius:10px;background:rgba(251,146,60,.1);border:1px solid rgba(251,146,60,.3);color:var(--hot);font-size:13px;font-weight:600;font-family:var(--f)">− 1 Woche</button>
     </div>
+    <button onclick="closeModal('modal-plan-edit');adaptPlanToLearned()" class="btn" style="margin-bottom:18px;padding:12px">An mein Training anpassen</button>
     <!-- Default equipment -->
     <div style="font-size:10px;color:var(--mu);letter-spacing:.1em;text-transform:uppercase;font-weight:600;margin-bottom:4px">Standard-Equipment</div>
     <div style="font-size:12px;color:var(--mu);margin-bottom:10px;line-height:1.4">Gilt für alle Sessions, die du nicht einzeln angepasst hast. Wird sofort gespeichert.</div>
@@ -4534,7 +4535,7 @@ function _recordEdits(){
   const sw=[];for(let i=0;i<Math.min(rem.length,add.length);i++)sw.push([rem[i],add[i]]);
   const ch=pairs.map(([a,b])=>({n:b.n,t:b.t,s:[a.s,b.s],r:[a.r,b.r],d:[a.d,b.d],p:[a.p,b.p]}));
   const o=loadLearn();
-  o.log.push({ts:Date.now(),fmt:[g.fmt,f.fmt],nG:g.ex.length,nF:f.ex.length,rem,add,sw,ch,fin:f.ex,setup:_setupSnap()});
+  o.log.push({ts:Date.now(),plan:!!g.plan,fmt:[g.fmt,f.fmt],nG:g.ex.length,nF:f.ex.length,rem,add,sw,ch,fin:f.ex,setup:_setupSnap()});
   o.log=o.log.slice(-25);saveLearn(o);
 }
 function _mode(a){const c={};a.forEach(x=>c[x]=(c[x]||0)+1);let b=null,n=0;Object.keys(c).forEach(k=>{if(c[k]>n){n=c[k];b=k;}});return b==null?null:{v:+b,n};}
@@ -4555,7 +4556,7 @@ function _histLearnEntries(){
 }
 function learnPatterns(){
   const o=loadLearn(),E0=o.log.slice(-20),out=[];const H=_histLearnEntries();
-  const ign=new Set(o.ignore);const push=(key,txt,ai,src)=>{if(!ign.has(key))out.push({key,txt,ai,src});};
+  const ign=new Set(o.ignore);const push=(key,txt,ai,src,v)=>{if(!ign.has(key))out.push({key,txt,ai,src,v});};
   const E=E0.length>=2?E0:[],N=E.length;
   const pr=loadPrefs();const avoidK=new Set(pr.avoid.map(_exFam)),likeK=new Set([...pr.like,...pr.core].map(_exFam));
   // Format
@@ -4567,7 +4568,7 @@ function learnPatterns(){
   const setsChanged=E.filter(e=>e.ch.some(c=>c.s[0]!==c.s[1])).length;
   const sm=_mode(E.flatMap(e=>e.fin.filter(x=>x.t==='reps').map(x=>x.s)));
   const finR=E.flatMap(e=>e.fin.filter(x=>x.t==='reps'));
-  if(sm&&finR.length>=4&&sm.n/finR.length>=0.6&&setsChanged>=2)push('sets',`Sätze: meist ${sm.v} pro Übung`,`Nutzer trainiert meist ${sm.v} Sätze pro Übung — so planen.`);
+  if(sm&&finR.length>=4&&sm.n/finR.length>=0.6&&setsChanged>=2)push('sets',`Sätze: meist ${sm.v} pro Übung`,`Nutzer trainiert meist ${sm.v} Sätze pro Übung — so planen.`,'',sm.v);
   // Wdh-Tendenz
   const rr=chR.filter(c=>c.r[0]>0&&c.r[1]>0&&c.r[0]!==c.r[1]).map(c=>c.r[1]/c.r[0]);
   if(chR.length>=4&&rr.length/chR.length>=0.35){const up=rr.filter(x=>x>1).length,dn=rr.length-up;
@@ -4579,7 +4580,7 @@ function learnPatterns(){
   if(restCh>=2&&pr2.length>=4&&pr2.filter(x=>Math.abs(x-pm)<=10).length/pr2.length>=0.6)push('rest',`Pausen: meist ca. ${pm} s`,`Pausen zwischen Sätzen meist ca. ${pm} s.`);
   // Anzahl Übungen
   const cntCh=E.filter(e=>e.nF!==e.nG).length,nm=_median(E.map(e=>e.nF));
-  if(N>=3&&cntCh/N>=0.4)push('count',`Übungen: meist ${nm} pro Workout`,`Plane eher ${nm} Hauptübungen, sofern die Vorgaben keine Anzahl nennen.`);
+  if(N>=3&&cntCh/N>=0.4)push('count',`Übungen: meist ${nm} pro Workout`,`Plane eher ${nm} Hauptübungen.`,'',nm);
   // Raus / dazu / ersetzt
   const fc=(arr)=>{const c={},nm={};arr.forEach(n=>{const k=_exFam(n);c[k]=(c[k]||0)+1;nm[k]=n;});return Object.keys(c).filter(k=>c[k]>=2).sort((a,b)=>c[b]-c[a]).map(k=>({k,n:nm[k],c:c[k]}));};
   const swC={},swN={};E.forEach(e=>e.sw.forEach(([a,b])=>{const k=_exFam(a)+'>'+_exFam(b);swC[k]=(swC[k]||0)+1;swN[k]=[a,b];}));
@@ -4598,12 +4599,14 @@ function learnPatterns(){
     const hf=_mode(H.map(e=>Object.keys(FMT_DE).indexOf(e.fmt)));
     if(!has('fmt:')&&hf&&hf.n/HN>=0.6&&HN>=5){const f=Object.keys(FMT_DE)[hf.v];push('fmt:'+f,`Format: meist ${FMT_DE[f]}`,`Bevorzugtes Trainingsformat laut Verlauf: ${FMT_DE[f]}.`,'h');}
     const hs=H.filter(e=>e.sets).flatMap(e=>e.fin.filter(x=>x.t==='reps').map(x=>x.s)),hsm=_mode(hs);
-    if(!has('sets')&&hsm&&hs.length>=6&&hsm.n/hs.length>=0.6)push('sets',`Sätze: meist ${hsm.v} pro Übung`,`Nutzer trainiert laut Verlauf meist ${hsm.v} Sätze pro Übung.`,'h');
-    if(!has('count')){const hc=_median(H.map(e=>e.fin.length));push('count',`Übungen: meist ${hc} pro Workout`,`Laut Verlauf meist ${hc} Hauptübungen, sofern die Vorgaben keine Anzahl nennen.`,'h');}
+    if(!has('sets')&&hsm&&hs.length>=6&&hsm.n/hs.length>=0.6)push('sets',`Sätze: meist ${hsm.v} pro Übung`,`Nutzer trainiert laut Verlauf meist ${hsm.v} Sätze pro Übung.`,'h',hsm.v);
+    if(!has('count')){const hc=_median(H.map(e=>e.fin.length));push('count',`Übungen: meist ${hc} pro Workout`,`Laut Verlauf meist ${hc} Hauptübungen.`,'h',hc);}
     const fq={},fn={};H.forEach(e=>new Set(e.fin.map(x=>_exFam(x.n))).forEach(k=>{fq[k]=(fq[k]||0)+1;}));H.forEach(e=>e.fin.forEach(x=>{fn[_exFam(x.n)]=x.n;}));
     const fav=Object.keys(fq).filter(k=>fq[k]>=3&&fq[k]/HN>=0.3&&!avoidK.has(k)&&!likeK.has(k)).sort((a,b)=>fq[b]-fq[a]).slice(0,6);
     if(fav.length)push('fav',`Machst du regelmäßig: ${fav.map(k=>fn[k]).join(', ')}`,`Übungen, die der Nutzer regelmäßig macht (gern einplanen, Abwechslung behalten): ${fav.map(k=>fn[k]).join(', ')}.`,'h');
   }
+  {const am=(log||[]).filter(w=>!w.stretch&&w.actualMin>0).slice(-8).map(w=>w.actualMin);
+   if(am.length>=4){const md=Math.round(_median(am)/5)*5;push('dur',`Dauer: tatsächlich meist ca. ${md} Min`,`Tatsächliche Trainingsdauer meist ca. ${md} Min (inkl. Aufwärmen).`,'h',md);}}
   if(dose.length&&!ign.has('dose'))out.push({key:'dose',txt:'Deine übliche Dosierung',dose,ai:`Übliche Dosierung des Nutzers (als Ausgangspunkt übernehmen, nur leicht progressieren): ${dose.map(x=>x.n+' '+_doseTxt(x)).join('; ')}.`});
   return {n:N,h:HN,list:out};
 }
@@ -4616,13 +4619,70 @@ function _applyLearnedFormat(){
   if(src)_setupRestore(src.setup);else{curSetup.trainingMode='circuit';curSetup.format=fmt;const hw=(log||[]).slice().reverse().find(w=>w.format===fmt);if(hw&&hw.emomMin)curSetup.emomMin=hw.emomMin;}
   curSetup.trainingMode='circuit';if(fmt!=='rounds'&&fmt!=='amrap')curSetup.format=fmt;curSetup._learnedFmt=true;
 }
+// ─── Plan ↔ Gelerntes ────────────────────────────────────────────────────────
+// Format: weicht der Nutzer ≥2× von der Plan-Vorgabe auf dasselbe Format ab, gilt seins.
+function _planFmtOverride(planFmt){
+  const pf=planFmt||'sets';const o=loadLearn();if(o.ignore.some(k=>k.startsWith('fmt:')))return null;
+  const dev=o.log.filter(e=>e.plan&&e.fmt[0]!==e.fmt[1]).slice(-10);if(dev.length<2)return null;
+  const c={};dev.forEach(e=>c[e.fmt[1]]=(c[e.fmt[1]]||0)+1);const last=dev[dev.length-1].fmt[1];
+  return c[last]>=2&&last!==pf?last:null;
+}
+// Dauer: Faktor tatsächlich/geplant, wenn die letzten Plan-Trainings klar abweichen
+function _planDurRatio(){
+  const r=(log||[]).filter(w=>!w.stretch&&w.planDur>0&&w.actualMin>0).slice(-6).map(w=>w.actualMin/w.planDur);
+  if(r.length<3||loadLearn().ignore.includes('dur'))return 1;
+  const up=r.filter(x=>x>=1.2).length,dn=r.filter(x=>x<=0.8).length,m=_median(r);
+  if(up/r.length>=2/3&&m>=1.2)return Math.min(1.6,m);if(dn/r.length>=2/3&&m<=0.8)return Math.max(0.5,m);return 1;
+}
+function _lp(key){try{return learnPatterns().list.find(x=>x.key===key)||null;}catch(e){return null;}}
+function _r5(x){return Math.max(10,Math.min(90,Math.round(x/5)*5));}
+// Was für diese Plan-Einheit statt der Plan-Vorgabe gilt
+function planSessLearned(sess,isDeload){
+  const out={changes:[]};if(!sess||sess.travel)return out;
+  const fo=_planFmtOverride(sess.format);if(fo){out.format=fo;out.changes.push(`Format ${FMT_DE[fo]} statt ${FMT_DE[sess.format||'sets']}`);}
+  const ratio=_planDurRatio();if(ratio!==1&&sess.durationMin){const d=_r5(sess.durationMin*ratio);if(Math.abs(d-sess.durationMin)>=5){out.dur=d;out.changes.push(`${d} statt ${sess.durationMin} Min`);}}
+  const c=_lp('count');if(c&&c.v&&sess.autoCount!==false)out.count=c.v;
+  const st=_lp('sets');if(st&&st.v&&!isDeload)out.sets=st.v;
+  return out;
+}
+function _noteLearnedOnce(changes){
+  if(!changes.length)return;const o=loadLearn();o.told=o.told||{};const k=changes.join('|');if(o.told[k])return;o.told[k]=1;saveLearn(o);
+  setTimeout(()=>showNote('An dein Training angepasst: '+changes.join(', ')),600);
+}
+// C: verbleibende Plan-Einheiten an das Gelernte anpassen (Format, Dauer)
+function _learnPlanTargets(){
+  if(!plan?.weeks?.length)return [];const today=todayIso(),res=[];
+  const fo=_planFmtOverride(null),fp=learnPatterns().list.find(x=>x.key.startsWith('fmt:'));
+  const fmt=fo||(fp?fp.key.slice(4):null);const ratio=_planDurRatio();
+  plan.weeks.forEach((wk,wi)=>(wk.sessions||[]).forEach((s,si)=>{
+    if(s.done||s.skipped||s.travel||s.savedWorkout)return;let d;try{d=_ymd(sessionDate(wi,s));}catch(e){return;}if(d<today)return;
+    const ch={};if(fmt&&(s.format||'sets')!==fmt)ch.format=fmt;
+    if(ratio!==1&&s.durationMin){const nd=_r5(s.durationMin*ratio);if(nd!==s.durationMin)ch.durationMin=nd;}
+    if(Object.keys(ch).length)res.push({wi,si,s,ch});}));
+  return res;
+}
+async function adaptPlanToLearned(){
+  if(!plan){showErr('Kein Plan aktiv.');return;}
+  const t=_learnPlanTargets();
+  const st=_lp('sets'),c=_lp('count');
+  const gen=[st?`${st.v} Sätze`:'',c?`${c.v} Übungen`:''].filter(Boolean).join(', ');
+  if(!t.length){showErr(gen?`Plan passt schon. ${gen} gelten bei jedem neuen Workout automatisch.`:'Noch nichts Klares gelernt, das den Plan ändern würde.');return;}
+  const fm=t.filter(x=>x.ch.format),du=t.filter(x=>x.ch.durationMin);
+  const sub=[fm.length?`${fm.length} Einheit(en) als ${FMT_DE[fm[0].ch.format]}`:'',du.length?`Dauer bei ${du.length} Einheit(en) an deine tatsächliche Zeit angepasst`:'',gen?`neue Workouts mit ${gen}`:''].filter(Boolean).join(' · ')+'. Wochenstruktur, Intensität, Deload und gespeicherte Workouts bleiben.';
+  const ok=await appConfirm('Plan an dein Training anpassen?',sub,'Anpassen');if(!ok)return;
+  plan._learnUndo=JSON.stringify(plan.weeks);
+  t.forEach(({s,ch})=>{if(ch.format){if(ch.format==='sets')delete s.format;else s.format=ch.format;}if(ch.durationMin)s.durationMin=ch.durationMin;s.learnAdj=true;});
+  savePlan();try{renderPlanView(currentViewWeek||0);}catch(e){}try{renderLearnCard();}catch(e){}
+  showErr(`✓ ${t.length} Einheit(en) angepasst.`);
+}
+function undoLearnAdapt(){if(!plan?._learnUndo)return;try{plan.weeks=JSON.parse(plan._learnUndo);}catch(e){return;}delete plan._learnUndo;savePlan();try{renderPlanView(currentViewWeek||0);}catch(e){}try{renderLearnCard();}catch(e){}showErr('✓ Plan-Anpassung rückgängig gemacht.');}
 function renderLearnCard(){
   const el=document.getElementById('ana-learn');if(!el)return;
   const L=learnPatterns();const head=`<div style="font-size:10px;color:var(--mu);letter-spacing:.1em;text-transform:uppercase;font-weight:600;margin-bottom:6px">Gelernt aus deinen Anpassungen</div>`;
   if(!L.list.length){el.innerHTML=`<div class="card" style="margin-bottom:12px">${head}<div style="font-size:12px;color:var(--mu);line-height:1.5">Der Coach vergleicht seine Vorschläge mit dem, was du daraus machst. Muster erscheinen hier nach ein paar angepassten Workouts.</div></div>`;return;}
   const rows=L.list.map(x=>{const body=x.dose?`<div style="font-size:13px;font-weight:600;color:var(--tx);margin-bottom:4px">${x.txt}</div>${x.dose.map(d=>`<div style="font-size:12px;color:var(--mu);line-height:1.6">${d.n} · ${_doseTxt(d)}</div>`).join('')}`:`<div style="font-size:13px;color:var(--tx);line-height:1.45">${x.txt}${x.src==='h'?' <span style="font-size:10px;color:var(--mu)">· Verlauf</span>':''}</div>`;
     return `<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--br)"><div style="flex:1;min-width:0">${body}</div><button onclick="ignoreLearn(decodeURIComponent('${encodeURIComponent(x.key)}'))" title="Nicht mehr berücksichtigen" style="background:none;border:none;color:var(--mu);font-size:16px;padding:0 4px;line-height:1">×</button></div>`;}).join('');
-  el.innerHTML=`<div class="card" style="margin-bottom:12px">${head}<div style="font-size:11px;color:var(--mu);margin-bottom:6px">${[L.n?L.n+' angepasste':'',L.h?L.h+' frühere':''].filter(Boolean).join(' + ')} Workouts ausgewertet · fließt in jeden Vorschlag ein</div>${rows||'<div style="font-size:12px;color:var(--mu);padding:6px 0">Noch keine klaren Muster.</div>'}<button onclick="resetLearn()" style="background:none;border:none;color:var(--mu);font:600 12px var(--f);padding:8px 0 0">Zurücksetzen</button></div>`;
+  el.innerHTML=`<div class="card" style="margin-bottom:12px">${head}<div style="font-size:11px;color:var(--mu);margin-bottom:6px">${[L.n?L.n+' angepasste':'',L.h?L.h+' frühere':''].filter(Boolean).join(' + ')} Workouts ausgewertet · fließt in jeden Vorschlag ein</div>${rows||'<div style="font-size:12px;color:var(--mu);padding:6px 0">Noch keine klaren Muster.</div>'}${plan?`<button onclick="adaptPlanToLearned()" class="btn" style="width:100%;margin-top:10px;padding:11px">Plan an mein Training anpassen</button>${plan._learnUndo?'<button onclick="undoLearnAdapt()" style="background:none;border:none;color:var(--mu);font:600 12px var(--f);padding:8px 0 0;margin-right:14px">Plan-Anpassung rückgängig</button>':''}`:''}<button onclick="resetLearn()" style="background:none;border:none;color:var(--mu);font:600 12px var(--f);padding:8px 0 0">Zurücksetzen</button></div>`;
 }
 function ignoreLearn(k){const o=loadLearn();if(!o.ignore.includes(k))o.ignore.push(k);saveLearn(o);renderLearnCard();showNote('Wird nicht mehr berücksichtigt');}
 async function resetLearn(){const ok=await appConfirm('Gelerntes zurücksetzen?','Der Coach vergisst alle Muster aus deinen Anpassungen.','Zurücksetzen');if(!ok)return;saveLearn({log:[],ignore:[]});renderLearnCard();}
@@ -5042,8 +5102,11 @@ function _fmtVoicePrefix(){
 }
 function _applyPlanFormat(){
   if(!window._planCtx||!pendingPlanSession||!plan)return;
-  const s=plan.weeks?.[pendingPlanSession.wi]?.sessions?.[pendingPlanSession.si];
-  if(!s||!s.format||s.format==='sets')return;
+  let s=plan.weeks?.[pendingPlanSession.wi]?.sessions?.[pendingPlanSession.si];
+  if(!s)return;
+  const _fo=window._planLearned&&window._planLearned.format;
+  if(_fo){const src=loadLearn().log.slice().reverse().find(e=>e.fmt[1]===_fo&&e.setup);if(src){_setupRestore(src.setup);if(_fo!=='rounds'&&_fo!=='amrap')curSetup.format=_fo;curSetup.trainingMode=_fo==='sets'?'sets':'circuit';return;}if(_fo==='sets')return;s={...s,format:_fo};}
+  if(!s.format||s.format==='sets')return;
   curSetup.trainingMode='circuit';curSetup.format=s.format;
   if(s.format==='amrap')curSetup.capMin=s.durationMin?Math.max(10,Math.round((s.durationMin-8)/5)*5):20;
   if(s.format==='emom')curSetup.emomMin=Math.max(10,Math.min(30,(s.durationMin||20)-6));
@@ -6168,8 +6231,8 @@ WANN Supersatz: antagonistische Paare (Drücken+Ziehen, Quads+Hamstrings) — sp
     curSetup={muscles:[...new Set(curExercises.flatMap(e=>e.muscles||[]))],durationMin:Math.round((wuExercises.length*35+curExercises.length*60)/60)};
     if(_forSess)curSetup.fromSess=_forSess;
     try{_applyPlanFormat();}catch(e){}
-    try{if(!_fromReview)_applyLearnedFormat();}catch(e){}
-    try{curSetup._genSnap=_prevGen||_wkSnap();}catch(e){}
+    try{if(!_fromReview&&!(window._planCtx&&pendingPlanSession))_applyLearnedFormat();}catch(e){}
+    try{curSetup._genSnap=_prevGen||Object.assign(_wkSnap(),{plan:!!(window._planCtx&&pendingPlanSession)});}catch(e){}
     try{if(window._lastBriefing){_setBriefing(window._lastBriefing);window._lastBriefing=null;}}catch(e){}
     // Reserve hint carries over when the summary flagged an easy/deload session
     if(/intensität:\s*leicht|deload/i.test(summary))curSetup.reserve=true;
@@ -8314,6 +8377,7 @@ function saveWorkout(){
   if(curSetup.briefing){const{sig,...bb}=curSetup.briefing;entry.briefing=bb;}entry._mode=curSetup.trainingMode||'sets';entry._rounds=curSetup.rounds||1;if(_isNewFmt())entry.format=_fmt();if(curSetup.emomMin&&_fmt()==='emom')entry.emomMin=curSetup.emomMin;if(_fmt()==='ladder')entry.ladder=_ladderArr();
   if(curSetup.readiness)entry.readiness=curSetup.readiness;
   if(curSetup._startedAt)entry.actualMin=_actualMin();
+  try{if(window._planCtx&&pendingPlanSession&&plan){const ps=plan.weeks[pendingPlanSession.wi]?.sessions[pendingPlanSession.si];if(ps?.durationMin)entry.planDur=ps.durationMin;}}catch(e){}
   if(_amrapRoundMode()&&Array.isArray(window._amrapSplits))entry.amrapSplits=window._amrapSplits.slice();
   // Stretch sessions count for consistency, but not as training load
   if(curSetup.stretch||window._isStretchSession){entry.stretch=true;entry.areaId=curSetup.areaId||null;if(curSetup.routine==='morning'||curSetup.morning)entry.morning=true;if(curSetup.routine==='evening')entry.evening=true;}
@@ -8866,8 +8930,11 @@ function startPlanSession(){
   const equip=isGym
     ? 'Fitnessstudio — Maschinen, Kabelzug, Langhantel, SZ-Stange, Kurzhanteln, Squat Rack, verstellbare Bänke'
     : equipSummary(_sessEquip(sess));
-  const rec=recommendExercises(sess.durationMin||30,sess.focus,plan.goal,sess.intensity);
-  const count=sess.exerciseCount||rec.count;
+  const _isDl=/deload/i.test(week.theme||'');const _LS=planSessLearned(sess,_isDl);window._planLearned=_LS;
+  const _sDur=_LS.dur||sess.durationMin||30,_sFmt=_LS.format||sess.format;
+  const rec=recommendExercises(_sDur,sess.focus,plan.goal,sess.intensity);
+  if(_LS.sets)rec.sets=_LS.sets;
+  const count=_LS.count||sess.exerciseCount||rec.count;_noteLearnedOnce(_LS.changes);
   const avoidTxt=(sess.refocused&&sess.avoidMuscles?.length)
     ? ` WICHTIG — UMGESTELLTE SESSION: Der Nutzer hat Muskelkater in ${sess.avoidMuscles.map(m=>MUSCLE_DE_SHORT[m]||MUSCLE_DE[m]||m).join(', ')}. Diese Muskelgruppen KOMPLETT meiden, auch als Hilfsmuskulatur wo möglich. Baue das Workout ausschließlich um erholte Bereiche.`
     : '';
@@ -8880,7 +8947,7 @@ function startPlanSession(){
   const ssHint=(sess.wantSuperset||rec.superset)
     ? ' Das Zeitbudget ist für volle Pausen zu knapp: nutze 1-2 antagonistische SUPERSÄTZE (group), damit alle Bewegungsmuster reinpassen, ohne die Erholung pro Muskel zu verkürzen.'
     : '';
-  const fmtTxt=(sess.format&&sess.format!=='sets'&&FORMAT_DE[sess.format])?` FORMAT: Diese Session läuft als ${FORMAT_DE[sess.format]} — wähle 3–5 Übungen, die in diesem Format gut funktionieren${plan.kbFocus?' (Schwerpunkt Kettlebell)':''}.`:'';
+  const fmtTxt=(_sFmt&&_sFmt!=='sets'&&FORMAT_DE[_sFmt])?` FORMAT: Diese Session läuft als ${FORMAT_DE[_sFmt]} — wähle 3–5 Übungen, die in diesem Format gut funktionieren${plan.kbFocus?' (Schwerpunkt Kettlebell)':''}.`:'';
   const doseTxt=fmtTxt+` Aus Intensität abgeleitet: sets=${rec.sets}, rest≈${rec.rest}s pro Hauptübung — halte dich daran, davon hängt das Zeitbudget ab.`;
   const locTxt=sess.travel
     ? `\nORT: UNTERWEGS / HOTELZIMMER. Nur Körpergewicht, wenig Platz, leise: KEINE Sprünge, kein Stampfen. Maximal ${sess.durationMin||20} Minuten. Lieber kurz und machbar als vollständig.`
@@ -8895,7 +8962,7 @@ function startPlanSession(){
     : `Woche ${wi+1} von ${totalW} (${week.theme||'Aufbau'}). ${wi===0?'Einstieg: Technik vor Last, konservative Wdh-Ziele.':'Progressive Überlastung: leicht mehr Volumen/Wdh als in der Vorwoche.'}`;
   const weekNote=week.note?` Wochenziel: ${week.note}`:'';
   const goalTxt=GOALS.find(g=>g.id===(plan.goal||'fitness'))?.label||'Fitness';
-  const summary=`${sess.focus}, ${sess.durationMin||30} Minuten${_kneeTag()}, Intensität: ${INT_LABELS[sess.intensity||'medium']}, Equipment: ${equip}, genau ${count} Hauptübungen.
+  const summary=`${sess.focus}, ${_sDur} Minuten${_kneeTag()}, Intensität: ${INT_LABELS[sess.intensity||'medium']}, Equipment: ${equip}, genau ${count} Hauptübungen.
 PLANKONTEXT — Ziel des Plans: ${goalTxt}. ${phase}${weekNote} ${doseTxt}${locTxt}${avoidTxt}${soreTxt}${coolTxt}${ssHint}${historyDigest(sess.focus)}`;
   if(!navigator.onLine&&!window._genExtra){buildOfflineWorkout(sess,count);return;}
   window._genForSess=pendingPlanSession?{wi:pendingPlanSession.wi,si:pendingPlanSession.si}:null;
@@ -9106,7 +9173,7 @@ ${regenRule}
 DAUER: Jede Session zwischen ${planOpts.durMin} und ${planOpts.durMax} Minuten, NIE darüber oder darunter. Koppel die Dauer an die Intensität: easy≈${planOpts.durMin} min, medium≈${durMid} min, hard≈${planOpts.durMax} min.
 WICHTIG Woche 1: Plan startet am ${dayNamesDe[startDow]} (${startDateVal}). Verwende in Woche 1 NUR: ${week1DaysStr||allowedDaysStr}. Woche 1 hat nur ${week1Count} Session(s). Ab Woche 2 volle ${planOpts.freq} Sessions, verteilt mit Erholung.
 ${jrecent?"\nAKTUELLES BEFINDEN (Tagebuch): "+jrecent+(acuteFlag?"\nWICHTIG: Nutzer ist aktuell krank/angeschlagen. Starte Woche 1 SEHR moderat (nur leichte Sessions, weniger Umfang, Mobilität/Technik). Intensität erst ab Woche 2 aufbauen. Erwähne das kurz im intro.":"\nBeim Einstieg berücksichtigen."):""}intro: 2 kurze motivierende Sätze.${goalReason?" Nutzer trainiert für: "+goalReason+" — beziehe dich konkret darauf.":""} note je Woche: 1 kurzer Satz zum Wochenziel.
-${_kbFocusTxt(_kbMode(planOpts))}${_prefsTxt()}
+${_kbFocusTxt(_kbMode(planOpts))}${_prefsTxt()}${_learnTxt()?_learnTxt()+'\nNutze das für Format (Feld format pro Session), Dauer und Umfang der Sessions; Wochenstruktur, Erholung und Periodisierung bleiben wie oben.':''}
 NUR minifiziertes JSON ohne Leerzeichen: {"title":"Kurzname","goal":"${planOpts.goal}","intro":"...","weeks":[{"week":1,"theme":"Start","note":"...","sessions":[{"dow":${startDow},"focus":"Brust & Arme","intensity":"easy","durationMin":${planOpts.durMin},"done":false}]}]}
 dow: 1=Mo 2=Di 3=Mi 4=Do 5=Fr 6=Sa 0=So. intensity: easy/medium/hard.`;
 
@@ -9985,7 +10052,7 @@ PERIODISIERUNG: Lineare Progression, erst Umfang, dann Intensität. Woche 1 easy
 TRAININGSTAGE: Nutze NUR diese Tage: ${allowedDaysStr}.
 ${rbRegen}
 WICHTIG Woche 1: Start am ${dayNamesDe[startDow]}. Woche 1 NUR: ${week1DaysStr} (nur ${week1Count} Session(s)). Ab Woche 2 volle ${newFreq} Sessions mit Erholung.
-${_kbFocusTxt(_kbMode(plan))}${_prefsTxt()}
+${_kbFocusTxt(_kbMode(plan))}${_prefsTxt()}${_learnTxt()?_learnTxt()+'\nNutze das für Format (Feld format pro Session), Dauer und Umfang der Sessions; Wochenstruktur, Erholung und Periodisierung bleiben wie oben.':''}
 NUR minifiziertes JSON: {"title":"${(plan.title||'Plan').replace(/"/g,'')}","goal":"${plan.goal}","weeks":[{"week":1,"theme":"Start","sessions":[{"dow":${startDow},"focus":"Brust & Arme","intensity":"easy","durationMin":${plan.durMin||30},"done":false}]}]}
 dow: 1=Mo 2=Di 3=Mi 4=Do 5=Fr 6=Sa 0=So. intensity: easy/medium/hard.`;
   try{
