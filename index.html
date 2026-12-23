@@ -5012,8 +5012,8 @@ function _bindReviewFmtInfo(){['rounds','amrap','emom','tabata','complex','ladde
 
 // ─── Workout formats on top of the circuit engine ───────────────────────────
 const FORMAT_DE={sets:'Sätze',rounds:'Feste Runden',amrap:'AMRAP',emom:'EMOM',tabata:'Tabata',complex:'Komplex',ladder:'Leiter'};
-const LADDERS={'1-5':[1,2,3,4,5],'2-10':[2,4,6,8,10],'1-10':[1,2,3,4,5,6,7,8,9,10],'pyr':[1,2,3,4,5,4,3,2,1],'5-1':[5,4,3,2,1]};
-const LADDER_DE={'1-5':'1–5','2-10':'2–10 (2er)','1-10':'1–10','pyr':'1–5–1','5-1':'5–1'};
+const LADDERS={'1-5':[1,2,3,4,5],'2-10':[2,4,6,8,10],'1-10':[1,2,3,4,5,6,7,8,9,10],'pyr':[1,2,3,4,5,4,3,2,1],'pyr2':[2,4,6,8,10,8,6,4,2],'5-1':[5,4,3,2,1]};
+const LADDER_DE={'1-5':'1–5','2-10':'2–10 (2er)','1-10':'1–10','pyr':'1–5–1','pyr2':'2–10–2 (2er)','5-1':'5–1'};
 function _fmt(){if(curSetup?.trainingMode!=='circuit')return 'sets';return curSetup.format||(curSetup.capMin?'amrap':'rounds');}
 function _isNewFmt(f){return ['emom','tabata','complex','ladder'].includes(f||_fmt());}
 function _ladderArr(){return curSetup.ladderCustom||LADDERS[curSetup.ladderKey||'1-5'];}
