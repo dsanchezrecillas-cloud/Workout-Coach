@@ -2199,11 +2199,61 @@ function closeModal(id){
 // ─── Wake Lock ────────────────────────────────────────────────────────────────
 
 // ─── API ──────────────────────────────────────────────────────────────────────
+// Streaming über die Edge Function: keine 10-s-Grenze wie bei der normalen
+// Function, Text kommt Stück für Stück. Fällt auf den alten Proxy zurück,
+// wenn die Edge Function (noch) nicht erreichbar ist.
+const API_STREAM='/api/ai';
+let _noEdge=false;
+async function _callStream(body,key){
+  let res;
+  try{res=await fetch(API_STREAM,{method:'POST',headers:{'Content-Type':'application/json','x-api-key':key},body:JSON.stringify(body)});}
+  catch(e){return {net:true};}
+  const ct=(res.headers&&res.headers.get&&res.headers.get('content-type'))||'';
+  if(res.status===404&&!/json/.test(ct))return {noEdge:true};
+  if(!res.ok){const e=await res.json().catch(()=>({}));return {status:res.status||500,err:e};}
+  if(!/event-stream/.test(ct)||!res.body?.getReader){const d=await res.json().catch(()=>null);if(!d)return {noEdge:true};
+    return {ok:true,txt:(d.content||[]).filter(x=>x.type==='text').map(x=>x.text).join(''),model:d.model||'',stop:d.stop_reason||''};}
+  const rd=res.body.getReader(),dec=new TextDecoder();let buf='',txt='',model='',stop='',err=null;
+  while(true){
+    let chunk;try{chunk=await rd.read();}catch(e){return {net:true,partial:txt};}
+    if(chunk.done)break;buf+=dec.decode(chunk.value,{stream:true});
+    let i;while((i=buf.indexOf('\n\n'))>=0){const ev=buf.slice(0,i);buf=buf.slice(i+2);
+      const line=ev.split('\n').find(l=>l.startsWith('data:'));if(!line)continue;let d;try{d=JSON.parse(line.slice(5).trim());}catch(e){continue;}
+      if(d.type==='message_start')model=d.message?.model||'';
+      else if(d.type==='content_block_delta'&&d.delta?.type==='text_delta')txt+=d.delta.text;
+      else if(d.type==='message_delta'&&d.delta?.stop_reason)stop=d.delta.stop_reason;
+      else if(d.type==='error')err=d.error||{message:'Stream-Fehler'};}
+  }
+  if(err)return {status:/overload/i.test(err.type||'')?529:500,err:{error:err}};
+  return {ok:true,txt,model,stop};
+}
 async function callAPI(messages,maxT=800,system='',_retry=0){
   if(navigator.onLine===false)throw new Error('Offline — keine Internetverbindung. KI-Funktionen gehen wieder, sobald du Netz hast.');
   const key=loadKey();
   const body={model:MODEL,max_tokens:maxT,messages};
   if(system)body.system=system;
+  if(!_noEdge){
+    const r=await _callStream(body,key);
+    if(r.noEdge){_noEdge=true;}
+    else if(r.net){/* Edge nicht erreichbar → dieser Aufruf über den alten Proxy */}
+    else if(!r.ok){
+      if([500,502,504,529].includes(r.status)&&_retry<2){await new Promise(z=>setTimeout(z,1000*(_retry+1)));return callAPI(messages,maxT,system,_retry+1);}
+      const msg=(r.err?.error?.message||'')+' '+(r.err?.error?.type||'');
+      if(MODEL!==MODEL_FALLBACK&&[400,403,404].includes(r.status)&&/model|not_found/i.test(msg)){
+        MODEL=MODEL_FALLBACK;try{localStorage.setItem('coach_model_fallback','1');}catch{}
+        const ml=document.getElementById('model-label');if(ml)ml.textContent=MODEL;
+        return callAPI(messages,maxT,system,_retry);}
+      if(r.status===529)throw new Error('KI ist gerade überlastet — bitte gleich nochmal versuchen');
+      throw new Error(r.err?.error?.message||'HTTP '+r.status);
+    }else{
+      _logAI({model:r.model||MODEL,stop:r.stop||'?',status:200,blocks:'stream',text:r.txt||'(leer)'});
+      if(!r.txt.trim()&&MODEL!==MODEL_FALLBACK){
+        MODEL=MODEL_FALLBACK;try{localStorage.setItem('coach_model_fallback','1');}catch{}
+        const ml=document.getElementById('model-label');if(ml)ml.textContent=MODEL;
+        return callAPI(messages,maxT,system,_retry);}
+      return r.txt;
+    }
+  }
   let res;
   try{
     res=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json','x-api-key':key},body:JSON.stringify(body)});
