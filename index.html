@@ -778,7 +778,7 @@ html[data-theme="light"] #timer-wrap.compact{background:rgba(246,243,253,.95)!im
       <div id="emom-row" class="fmt-row" style="display:none;flex-direction:column;align-items:flex-start"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>Dauer:</span><div style="display:flex;gap:6px;flex-wrap:wrap" id="emom-chips"></div></div><div id="emom-side-wrap" style="display:none;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><span>Seiten:</span><div style="display:flex;gap:6px;flex-wrap:wrap" id="emom-side-chips"></div></div><div id="emom-info" style="font-size:11px;color:var(--mu);margin-top:6px"></div></div>
       <div id="tabata-row" class="fmt-row" style="display:none"><span>Intervalle:</span><div style="display:flex;gap:6px;flex-wrap:wrap" id="tabata-chips"></div></div>
       <div id="complex-row" class="fmt-row" style="display:none;flex-direction:column;align-items:flex-start"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>Runden:</span><div style="display:flex;gap:6px;flex-wrap:wrap" id="complex-chips"></div></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>Pause:</span><div style="display:flex;gap:6px;flex-wrap:wrap" id="complex-rest-chips"></div></div></div>
-      <div id="ladder-row" class="fmt-row" style="display:none;flex-direction:column;align-items:flex-start"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>Leiter:</span><div style="display:flex;gap:6px;flex-wrap:wrap" id="ladder-chips"></div></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>Pause je Stufe:</span><div style="display:flex;gap:6px;flex-wrap:wrap" id="ladder-rest-chips"></div></div></div>
+      <div id="ladder-row" class="fmt-row" style="display:none;flex-direction:column;align-items:flex-start"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>Leiter:</span><div style="display:flex;gap:6px;flex-wrap:wrap" id="ladder-chips"></div></div><div style="display:flex;gap:8px;align-items:center;width:100%"><span>Eigene:</span><input id="ladder-custom" class="inp" inputmode="numeric" placeholder="z. B. 3-6-9-6-3" style="flex:1;padding:8px 10px;font-size:14px" onchange="setLadderCustom(this.value)"/></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>Pause je Stufe:</span><div style="display:flex;gap:6px;flex-wrap:wrap" id="ladder-rest-chips"></div></div></div>
       <div id="cx-pauses" style="display:flex;gap:8px;flex-wrap:wrap;padding-top:2px">
         <button onclick="toggleExRest()" id="cx-exrest" class="chip">Pause zw. Übungen: AUS</button>
         <button onclick="toggleRoundRest()" id="cx-roundrest" class="chip">Rundenpause: AUS</button>
@@ -3252,7 +3252,7 @@ function _nextUp(){
   if(idx==null)return null;
   const nx=list[idx];if(!nx)return null;
   let reps=nx.reps;
-  if(_fmt()==='ladder'){const L=_ladderArr();const n=L[Math.min(L.length,round)-1];if(n)reps=n*(nx.bilateral?2:1);}
+  if(_fmt()==='ladder'){const L=_ladderArr();const n=L[Math.min(L.length,round)-1];if(n)reps=_ladderN(nx,n)*(nx.bilateral?2:1);}
   let desc=nx.name+', '+_amountTxt(nx,reps);
   if(_fmt()==='ladder'&&idx===0&&(round!==tRound||tStatus==='round_rest'))desc='Stufe '+round+': '+desc;
   if(curSetup.sideRounds&&idx===0&&round!==tRound&&round%2===0)desc='Seitenwechsel: '+desc;
@@ -5017,6 +5017,25 @@ const LADDER_DE={'1-5':'1–5','2-10':'2–10 (2er)','1-10':'1–10','pyr':'1–
 function _fmt(){if(curSetup?.trainingMode!=='circuit')return 'sets';return curSetup.format||(curSetup.capMin?'amrap':'rounds');}
 function _isNewFmt(f){return ['emom','tabata','complex','ladder'].includes(f||_fmt());}
 function _ladderArr(){return curSetup.ladderCustom||LADDERS[curSetup.ladderKey||'1-5'];}
+// Pro Übung: Anteil der Leiter (voll/¾/½) und optionale Obergrenze
+function _ladderN(ex,n){let v=Math.max(1,Math.round(n*((ex&&ex.ladderScale)||1)));if(ex&&ex.ladderCap)v=Math.min(v,ex.ladderCap);return v;}
+function _ladderSeq(ex){return _ladderArr().map(n=>_ladderN(ex,n));}
+function setLadderCustom(v){
+  const L=String(v||'').split(/[^0-9]+/).map(x=>parseInt(x)).filter(x=>x>0&&x<=100).slice(0,20);
+  if(L.length<2){showErr('Mindestens zwei Stufen, z. B. 3-6-9-6-3');return;}
+  curSetup.ladderCustom=L;const key=Object.keys(LADDERS).find(k=>LADDERS[k].join()===L.join());if(key){curSetup.ladderKey=key;curSetup.ladderCustom=null;}
+  _syncCircuitType();
+}
+function _ladRow(ex,i){
+  if(_fmt()!=='ladder'||(ex.type||'reps')!=='reps')return '';const sc=ex.ladderScale||1,cap=ex.ladderCap||0;
+  const ch=(v,t)=>`<button onclick="setExLadder(${i},'scale',${v})" class="chip${sc===v?' ac':''}" style="padding:5px 10px;font-size:12px">${t}</button>`;
+  const b=(d,t)=>`<button onclick="setExLadder(${i},'cap',${d})" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">${t}</button>`;
+  return `<div style="margin-bottom:8px"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px"><span style="font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;width:52px">Leiter</span>${ch(1,'Voll')}${ch(0.75,'¾')}${ch(0.5,'½')}</div><div style="display:flex;align-items:center;gap:8px"><span style="font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;width:52px">Max</span>${b(-1,'−')}<span style="font-size:13px;font-weight:600;color:var(--tx);min-width:30px;text-align:center">${cap||'–'}</span>${b(1,'+')}<span style="font-size:11px;color:var(--mu)">${_ladderSeq(ex).join(' · ')}</span></div></div>`;
+}
+function setExLadder(i,k,v){const ex=curExercises[i];if(!ex)return;
+  if(k==='scale')ex.ladderScale=v===1?undefined:v;
+  else{const mx=Math.max(..._ladderArr());let c=ex.ladderCap?ex.ladderCap+v:(v<0?mx-1:0);if(c&&c<1)c=1;if(c>=mx)c=0;ex.ladderCap=c||undefined;}
+  _updateRevCard(i);}
 function setCircuitType(type){
   curSetup.format=type;
   if(type==='amrap'){if(!curSetup.capMin)curSetup.capMin=20;}else curSetup.capMin=0;
@@ -5045,6 +5064,7 @@ function _syncCircuitType(){
   _chipRow('complex-chips',[3,4,5,6],curSetup.complexRounds,v=>v+'×','setComplexRounds');
   _chipRow('complex-rest-chips',[30,60,90],curSetup.roundRestSec,v=>v+' s','setRoundRestSec');
   _chipRow('ladder-chips',Object.keys(LADDERS),curSetup.ladderCustom?'':curSetup.ladderKey,v=>LADDER_DE[v],'setLadder');
+  {const ci=document.getElementById('ladder-custom');if(ci&&document.activeElement!==ci)ci.value=curSetup.ladderCustom?curSetup.ladderCustom.join('-'):'';}
   _chipRow('ladder-rest-chips',[0,15,30,60],curSetup.roundRestSec,v=>v?v+' s':'Nach Bedarf','setRoundRestSec');
   const d=document.getElementById('fmt-desc');
   if(d){
@@ -5090,7 +5110,7 @@ function _applyFormat(){
 }
 function _applyLadderRung(r){
   if(_fmt()!=='ladder')return;const L=_ladderArr();const n=L[Math.min(L.length,r)-1]||L[0];
-  curExercises.forEach(e=>{if(!e.warmup)e.reps=n*(e.bilateral?2:1);});
+  curExercises.forEach(e=>{if(!e.warmup)e.reps=_ladderN(e,n)*(e.bilateral?2:1);});
 }
 function _roundRestSec(){return _isNewFmt()&&curSetup.roundRestSec?curSetup.roundRestSec:RREST;}
 function _exRestSec(ex){
@@ -5402,7 +5422,7 @@ function _revSummary(ex){
   const t=ex.type||'time',sets=ex.sets||1;
   const circ=curSetup.trainingMode==='circuit';
   const amt=t==='reps'?(ex.bilateral?Math.max(1,Math.round((ex.reps||10)/2))+' Wdh je Seite':(ex.reps||10)+' Wdh'):t==='amrap'?'max. Wdh in '+(ex.duration||40)+' s':(ex.duration||40)+' s'+(t==='hold'?' halten':'')+(ex.bilateral&&t!=='reps'?' je Seite':'');
-  const p=[(sets>1&&!circ?sets+' × ':'')+amt+(circ?' pro Runde':'')];
+  const p=[(_fmt()==='ladder'&&t==='reps')?'Leiter '+_ladderSeq(ex).join('·')+(ex.bilateral?' je Seite':''):(sets>1&&!circ?sets+' × ':'')+amt+(circ?' pro Runde':'')];
   if(curSetup.trainingMode!=='circuit'||curSetup.exRest)p.push('Pause '+(ex.rest||20)+' s');
   if(ex.trackWeight)p.push(ex.defaultWeight?String(ex.defaultWeight).replace('.',',')+' kg':'mit Gewicht');
   return p.join(' · ');
@@ -6390,7 +6410,7 @@ function showReview(){
         <span style="font-size:11px;color:var(--mu);margin-left:2px">${(ex.sets||1)>1?`= ${(ex.sets||1)} × ${ex.type==='reps'?_repsTxt(ex):(ex.duration||40)+'s'}`:'(1 Satz)'}</span>
         <button onclick="toggleExWeight(${i})" style="margin-left:auto;padding:4px 9px;border-radius:7px;border:1.5px solid ${ex.trackWeight?'var(--ac)':'var(--br)'};background:${ex.trackWeight?'rgba(var(--acRGB),.14)':'var(--up)'};color:${ex.trackWeight?'var(--ac)':'var(--mu)'};font-size:11px;font-weight:600;font-family:var(--f)">${ex.trackWeight?'Gewicht an':'Gewicht'}</button>
       </div>
-      ${_wRow(ex,i)}
+      ${_wRow(ex,i)}${_ladRow(ex,i)}
       <div style="display:flex;gap:8px;align-items:center">
         ${ex.type==='reps'?`<span style="font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;width:30px;line-height:1.1">Wdh${ex.bilateral?'<br>/Seite':''}</span><button onclick="adjEx(${i},'reps',-1)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">−</button><span id="dur-val-${i}" style="font-size:13px;font-weight:600;color:var(--tx);min-width:30px;text-align:center">${_repsShown(ex)}</span><button onclick="adjEx(${i},'reps',1)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">+</button>`:`<span style="font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;width:30px">Sek</span><button onclick="adjEx(${i},'duration',-5)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">−</button><span id="dur-val-${i}" style="font-size:13px;font-weight:600;color:var(--tx);min-width:34px;text-align:center">${ex.duration}s</span><button onclick="adjEx(${i},'duration',5)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">+</button>`}
         <span style="font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;margin-left:4px;width:38px">Pause</span>
@@ -7176,7 +7196,7 @@ function _revCardHTML(ex,i){
       <span style="font-size:11px;color:var(--mu);margin-left:2px">${(ex.sets||1)>1?`= ${(ex.sets||1)} × ${ex.type==='reps'?_repsTxt(ex):(ex.duration||40)+'s'}`:'(1 Satz)'}</span>
       <button onclick="toggleExWeight(${i})" style="margin-left:auto;padding:4px 9px;border-radius:7px;border:1.5px solid ${ex.trackWeight?'var(--ac)':'var(--br)'};background:${ex.trackWeight?'rgba(var(--acRGB),.14)':'var(--up)'};color:${ex.trackWeight?'var(--ac)':'var(--mu)'};font-size:11px;font-weight:600;font-family:var(--f)">${ex.trackWeight?'Gewicht an':'Gewicht'}</button>
     </div>
-    ${_wRow(ex,i)}
+    ${_wRow(ex,i)}${_ladRow(ex,i)}
     <div style="display:flex;gap:8px;align-items:center">
       ${ex.type==='reps'?`<span style="font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;width:30px;line-height:1.1">Wdh${ex.bilateral?'<br>/Seite':''}</span><button onclick="adjEx(${i},'reps',-1)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">−</button><span id="dur-val-${i}" style="font-size:13px;font-weight:600;color:var(--tx);min-width:30px;text-align:center">${_repsShown(ex)}</span><button onclick="adjEx(${i},'reps',1)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">+</button>`:`<span style="font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;width:30px">Sek</span><button onclick="adjEx(${i},'duration',-5)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">−</button><span id="dur-val-${i}" style="font-size:13px;font-weight:600;color:var(--tx);min-width:34px;text-align:center">${ex.duration}s</span><button onclick="adjEx(${i},'duration',5)" style="width:26px;height:26px;border-radius:7px;background:var(--up);border:1px solid var(--br);color:var(--mu);font-size:14px;display:flex;align-items:center;justify-content:center">+</button>`}
       <span style="font-size:10px;color:var(--mu);font-weight:600;text-transform:uppercase;margin-left:4px;width:38px">Pause</span>
