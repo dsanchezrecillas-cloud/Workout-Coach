@@ -2016,6 +2016,18 @@ function streak(){
 }
 
 // Parse a whole JSON object without extractJSON's unwrap-to-first-array behaviour
+// Abgeschnittenes JSON (Antwort an der Token-Grenze) retten: hinten bis zum
+// letzten vollständigen Objekt kürzen und offene Klammern schließen.
+function _salvageJSON(t){
+  t=(t||'').replace(/```(?:json)?\n?/g,'').replace(/```/g,'');const st=t.indexOf('{');if(st<0)return null;t=t.slice(st);
+  const cuts=[];for(let i=t.length-1;i>0&&cuts.length<300;i--)if(t[i]==='}'||t[i]===']')cuts.push(i+1);
+  for(const c of cuts){const pre=t.slice(0,c);const stack=[];let inS=false,esc=false;
+    for(const ch of pre){if(inS){if(esc)esc=false;else if(ch==='\\')esc=true;else if(ch==='"')inS=false;continue;}
+      if(ch==='"')inS=true;else if(ch==='{'||ch==='[')stack.push(ch);else if(ch==='}'||ch===']')stack.pop();}
+    if(inS)continue;const close=stack.reverse().map(x=>x==='{'?'}':']').join('');
+    try{const o=JSON.parse(pre.replace(/,\s*$/,'')+close);if(o&&typeof o==='object')return o;}catch{}}
+  return null;
+}
 function extractObj(t){
   t=(t||'').replace(/```(?:json)?\n?/g,'').replace(/```/g,'').trim();
   try{const p=JSON.parse(t);if(p&&typeof p==='object'&&!Array.isArray(p))return p;}catch{}
@@ -5209,7 +5221,7 @@ async function runImport(){
   const btn=document.getElementById('imp-btn');btn.disabled=true;btn.textContent='Wird übertragen …';st.textContent='';
   try{
     const names=[...DEFAULT_LIB,...library].filter(e=>!e.gym).map(e=>e.name).join(', ');
-    const prompt=`Hier ist ein Workout aus einem Social-Media-Video (Beschreibung und/oder Screenshot). Übertrage es möglichst originalgetreu.
+    const prompt=`Hier ist ein Workout aus einem Social-Media-Video (Beschreibung und/oder Screenshot). Übertrage es möglichst originalgetreu: Format, Zeitlimit, Wdh pro Übung/Seite und Finisher (z. B. „10 Liegestütz am Ende jeder Runde“ als eigene Übung am Ende der Runde).
 ${txt?'TEXT:\n'+txt.slice(0,3000)+'\n':''}
 AUSRÜSTUNG DES NUTZERS: ${equipSummary(['bodyweight','kettlebell'])}.
 Verlangt das Workout zwei Kettlebells und der Nutzer hat kein gleich schweres Paar: ersetze diese Übungen durch die einarmige Variante (je Seite, bilateral true) und notiere jede Änderung in "changes".
@@ -5218,10 +5230,11 @@ Formate: "sets" (klassische Sätze), "rounds" (Zirkel, feste Runden), "amrap" (m
 reps bei einseitigen Übungen (bilateral true) = GESAMT beider Seiten. Zeitübungen: duration in s, reps 0.
 muscles nur aus: ${Object.keys(MUSCLE_DE).filter(k=>k!=='fullbody').join(', ')}.
 ${EXIMG_RULE}
-NUR JSON: {"title":"kurzer Titel","format":"rounds","rounds":4,"capMin":0,"emomMin":0,"tabataInt":0,"ladder":[],"restSec":60,"exercises":[{"name":"...","reps":10,"duration":0,"sets":1,"rest":0,"bilateral":false,"equip":"kettlebell","muscles":["glutes"],"tip":"...","details":"...","mistakes":"...","en":""}],"changes":[],"note":"1 Satz","briefing":{"focus":"max 8 Wörter","why":"1 Satz: was das Workout trainiert","structure":"1 Satz zum Ablauf","goal":"1 Satz Ziel"}}`;
+NUR JSON: {"title":"kurzer Titel","format":"rounds","rounds":4,"capMin":0,"emomMin":0,"tabataInt":0,"ladder":[],"restSec":60,"exercises":[{"name":"...","reps":10,"duration":0,"sets":1,"rest":0,"bilateral":false,"equip":"kettlebell","muscles":["glutes"],"tip":"max 8 Wörter","details":"1 kurzer Satz","mistakes":"1 kurzer Satz","en":""}],"changes":[],"note":"1 Satz","briefing":{"focus":"max 8 Wörter","why":"1 Satz: was das Workout trainiert","structure":"1 Satz zum Ablauf","goal":"1 Satz Ziel"}}`;
     const content=[];if(img)content.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:img}});content.push({type:'text',text:prompt});
-    const raw=await callAPI([{role:'user',content}],2000);
-    const o=extractObj(raw);
+    const raw=await callAPI([{role:'user',content}],5000);
+    let o=extractObj(raw);
+    if(!o||!Array.isArray(o.exercises)){o=_salvageJSON(raw);if(o?.exercises?.length)setTimeout(()=>showNote('Antwort war unvollständig: bitte prüfen, ob alle Übungen drin sind'),800);}
     if(!o||!Array.isArray(o.exercises)||!o.exercises.length)throw new Error('Kein Workout erkannt');
     const known=new Set(Object.keys(MUSCLE_DE));let added=0;
     const exs=o.exercises.map(x=>{
